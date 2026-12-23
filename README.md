@@ -1,10 +1,10 @@
-# NEON TIDE UFO: Drift-Charge Laser Duels — 16 Pilots · 8 UFO Shapes · 25 Scenes ×2 = 50 Layouts · 3 Surfaces · 8 Items · 4 Modes · Cup Medals
+# NEON TIDE UFO: Drift-Charge Laser Duels — 16 Pilots · 10 UFO Styles ×5 Colours · 10 Pilot Styles ×5 Skins · 25 Scenes ×2 = 50 Layouts · 3 Surfaces · 8 Items · 4 Modes · Cup Medals
 
 [![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/qwenyunan/neon-tide-kart/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/qwenyunan/neon-tide-kart/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
-**16 alien pilots in 16 UFOs (8 saucer shapes) · 25 landmark scenes ×
+**16 alien pilots (10 pilot styles × 5 skin colours) in UFOs of 10 hull styles × 5 hull colours · 25 landmark scenes ×
 forward/reverse = 50 layouts · 3 road surfaces (realistic asphalt / neon
 light-track / metal deck) · 8 items (incl. cute mothership abduction) · drift-charge laser + hover boost ·
 slipstream · perfect-start boost · gravity-tide flux channel · cup with
@@ -56,7 +56,7 @@ node serve.ts
 
 ## Layout
 
-- `game/src/config.js` — 16 pilots, 8 items (incl. cute mothership abduction), 25 scenes ×2, modes
+- `game/src/config.js` — 10 UFO styles ×5 hull colours, 10 pilot styles ×5 skins, 16 pilots, 8 items (incl. cute mothership abduction), 25 scenes ×2, modes
 - `game/src/track.js` — road construction, scenery, pickups, projection
 - `game/src/render.js` — landmarks, 3 surfaces, UFOs, lasers, HUD, menu, podium, split-screen
 - `game/src/main.js` — physics, AI, items, laser/hover, slipstream, perfect start, cup/ghost/versus
@@ -91,4 +91,5 @@ MIT licensed; see `LICENSE`.
   countdown, thunder and music. No audio files.
 
 - **Mothership item** (one of the 8, no extra items): a cute pink mothership abducts the nearest rival ahead, lifts them for exactly 1 second, then drops them back onto the track spinning.
+- **3D feel, coloured shadows**: extruded UFO hulls with coloured side walls, radial-lit decks, bevel rims and hull-tinted cast shadows; three parallax backdrop layers, horizon haze, raised track bed with sunlit/shadow embankments, and teal-violet cast shadows under every roadside prop and landmark — volume is shaped by coloured shadow, never grey.
 - **Polished procedural art**: gradient glass HUD with speed gauge and highlighted standings, shaded clouds/stars, ridgeline-lit parallax hills, detailed White House/Eiffel landmarks, textured asphalt/neon/metal surfaces with wet sheen, gradient UFO hulls with panel lines, side pods, glowing rim lights and particle trails, denser two-row roadside scenery, and a soft vignette — still zero assets.

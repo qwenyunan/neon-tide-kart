@@ -1,4 +1,5 @@
-// NEON TIDE UFO — 16 alien pilots in 16 UFOs, 25 scenes x2 = 50 layouts on
+// NEON TIDE UFO — 16 alien pilots (10 pilot styles x 5 skin colours) in
+// UFOs of 10 hull styles x 5 hull colours, 25 scenes x2 = 50 layouts on
 // 3 surfaces (asphalt / neon light-track / metal deck), 8 items, drift-charge
 // laser + hover, slipstream, perfect-start boost, cup medals, ghost time
 // trial and 2P split-screen. Everything procedural: no assets, no network.
@@ -16,26 +17,58 @@ export const MAX_SPEED = SEGMENT_LENGTH * 62;
 export const TOTAL_LAPS = 3;
 export const RACER_COUNT = 16;
 
-// 16 alien pilots: distinct skin, UFO hull colour, saucer shape (0-7),
-// stats (spd/acc/hnd/wgt 1-5) and a named ability. Player picks any of them.
-export const RACERS = [
-  { name: "ZORP",   driver: "Zorp",   body: "#ffcf3f", trim: "#173f8a", skin: "#7dff6a", shape: 0, skill: 1.000, stats: [4, 4, 4, 3], ability: "Tide Rider" },
-  { name: "MIRA-9", driver: "Mira-9", body: "#ff5d73", trim: "#ffffff", skin: "#ff9de2", shape: 1, skill: 0.992, stats: [5, 3, 4, 2], ability: "Laser Lock" },
-  { name: "ORO",    driver: "Oro",    body: "#ff8a2a", trim: "#40260a", skin: "#ffd23f", shape: 2, skill: 0.986, stats: [4, 5, 3, 3], ability: "Solar Flare" },
-  { name: "JUNIPER",driver: "Juniper",body: "#39c26d", trim: "#0d3b22", skin: "#b6ff5e", shape: 3, skill: 0.980, stats: [3, 4, 5, 2], ability: "Vine Snare" },
-  { name: "COBALT", driver: "Cobalt", body: "#3f7dff", trim: "#dceaff", skin: "#6ae2ff", shape: 4, skill: 0.974, stats: [5, 3, 3, 4], ability: "Ion Wake" },
-  { name: "VIOLET", driver: "Violet", body: "#9b5cff", trim: "#2a1454", skin: "#d3a6ff", shape: 5, skill: 0.968, stats: [4, 4, 5, 2], ability: "Void Drift" },
-  { name: "PEARL",  driver: "Pearl",  body: "#f4f6f8", trim: "#ff5d9e", skin: "#ffe3f1", shape: 6, skill: 0.962, stats: [3, 5, 4, 2], ability: "Pearl Magnet+" },
-  { name: "BASALT", driver: "Basalt", body: "#39424e", trim: "#ffb02e", skin: "#9aa7b4", shape: 7, skill: 0.956, stats: [4, 3, 3, 5], ability: "Meteor Ram" },
-  { name: "KEPLER", driver: "Kepler", body: "#00d9c0", trim: "#063b36", skin: "#5effc3", shape: 1, skill: 0.950, stats: [5, 4, 3, 3], ability: "Orbit Slingshot" },
-  { name: "NOVA",   driver: "Nova",   body: "#ff3fa4", trim: "#3d0a28", skin: "#ffb3d9", shape: 0, skill: 0.944, stats: [5, 5, 2, 3], ability: "Supernova" },
-  { name: "QUARK",  driver: "Quark",  body: "#7fe7ff", trim: "#0a3550", skin: "#a8f4ff", shape: 2, skill: 0.938, stats: [3, 5, 5, 1], ability: "Quantum Hop" },
-  { name: "XENO",   driver: "Xeno",   body: "#8aff3f", trim: "#1e3d0a", skin: "#4dff88", shape: 3, skill: 0.932, stats: [4, 4, 4, 3], ability: "Acid Trail" },
-  { name: "LUNA",   driver: "Luna",   body: "#c9d4ff", trim: "#2a3566", skin: "#e8ecff", shape: 4, skill: 0.926, stats: [3, 4, 5, 2], ability: "Moon Gravity" },
-  { name: "PYRO",   driver: "Pyro",   body: "#ff4d2e", trim: "#4a1206", skin: "#ffb02e", shape: 5, skill: 0.920, stats: [5, 4, 2, 4], ability: "Plasma Burn" },
-  { name: "GLACIER",driver: "Glacier",body: "#bfe9ff", trim: "#1d5a73", skin: "#dff6ff", shape: 6, skill: 0.914, stats: [4, 3, 5, 3], ability: "Freeze Ray" },
-  { name: "VOID",   driver: "Void",   body: "#17122e", trim: "#b46aff", skin: "#8f7bff", shape: 7, skill: 0.908, stats: [5, 3, 4, 4], ability: "Event Horizon" },
+// UFO garage: 10 hull styles x 5 hull colours; 10 pilot styles x 5 skin
+// colours. Every racer below picks one of each, so the 16-ship grid shows
+// all 10 hulls, all 5 hull colours, all 10 pilots and all 5 skins.
+export const UFO_STYLES = ["Classic Saucer", "Ring Ship", "Triangle Dart",
+  "Cigar Cruiser", "Dome Pod", "Crescent Wing", "Crystal Shard",
+  "Mini Mothership", "Twin Saucer", "Winged Saucer"];
+export const UFO_COLORS = [
+  { name: "Solar Gold", body: "#ffcf3f", trim: "#173f8a" },
+  { name: "Nebula Pink", body: "#ff5d9e", trim: "#3d0a28" },
+  { name: "Ion Cyan", body: "#2ec5ff", trim: "#063b5c" },
+  { name: "Void Violet", body: "#9b5cff", trim: "#24104d" },
+  { name: "Comet Mint", body: "#2fe08a", trim: "#0d3b22" },
 ];
+export const PILOT_STYLES = ["Twin Antennae", "Tri-Eye Sage", "Cyclops",
+  "Horned Imp", "Mohawk Fin", "Long Ears", "Crown Spikes", "Quad Eyes",
+  "Tentacle Hair", "Visor Ace"];
+export const PILOT_COLORS = [
+  { name: "Martian Green", skin: "#7dff6a" },
+  { name: "Bubblegum Pink", skin: "#ff9de2" },
+  { name: "Glacier Cyan", skin: "#6ae2ff" },
+  { name: "Solar Amber", skin: "#ffd23f" },
+  { name: "Cosmic Violet", skin: "#c99aff" },
+];
+
+// 16 alien pilots: hull style (0-9) x hull colour (0-4), pilot style (0-9)
+// x skin colour (0-4), stats (spd/acc/hnd/wgt 1-5) and a named ability.
+const RACER_SEED = [
+  ["ZORP", 0, 0, 0, 0, 1.000, [4, 4, 4, 3], "Tide Rider"],
+  ["MIRA-9", 1, 1, 1, 1, 0.992, [5, 3, 4, 2], "Laser Lock"],
+  ["ORO", 2, 0, 2, 3, 0.986, [4, 5, 3, 3], "Solar Flare"],
+  ["JUNIPER", 3, 4, 3, 0, 0.980, [3, 4, 5, 2], "Vine Snare"],
+  ["COBALT", 4, 2, 4, 2, 0.974, [5, 3, 3, 4], "Ion Wake"],
+  ["VIOLET", 5, 3, 5, 4, 0.968, [4, 4, 5, 2], "Void Drift"],
+  ["PEARL", 6, 1, 6, 1, 0.962, [3, 5, 4, 2], "Pearl Magnet+"],
+  ["BASALT", 7, 3, 7, 4, 0.956, [4, 3, 3, 5], "Meteor Ram"],
+  ["KEPLER", 8, 2, 8, 2, 0.950, [5, 4, 3, 3], "Orbit Slingshot"],
+  ["NOVA", 9, 1, 9, 1, 0.944, [5, 5, 2, 3], "Supernova"],
+  ["QUARK", 0, 2, 2, 2, 0.938, [3, 5, 5, 1], "Quantum Hop"],
+  ["XENO", 2, 4, 0, 0, 0.932, [4, 4, 4, 3], "Acid Trail"],
+  ["LUNA", 4, 3, 1, 4, 0.926, [3, 4, 5, 2], "Moon Gravity"],
+  ["PYRO", 6, 0, 3, 3, 0.920, [5, 4, 2, 4], "Plasma Burn"],
+  ["GLACIER", 8, 2, 6, 2, 0.914, [4, 3, 5, 3], "Freeze Ray"],
+  ["VOID", 9, 3, 9, 4, 0.908, [5, 3, 4, 4], "Event Horizon"],
+];
+export const RACERS = RACER_SEED.map(([name, shape, hull, pilot, skin, skill, stats, ability]) => ({
+  name, driver: name.charAt(0) + name.slice(1).toLowerCase(),
+  body: UFO_COLORS[hull].body, trim: UFO_COLORS[hull].trim,
+  skin: PILOT_COLORS[skin].skin, shape, hull, pilot, skinTone: skin,
+  ufoStyle: UFO_STYLES[shape], hullColor: UFO_COLORS[hull].name,
+  pilotStyle: PILOT_STYLES[pilot], skinColor: PILOT_COLORS[skin].name,
+  skill, stats, ability,
+}));
 
 // 8 items. Stronger draws for racers further back (see main.js grantItem).
 export const ITEMS = {
