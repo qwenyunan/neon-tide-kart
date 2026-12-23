@@ -61,17 +61,29 @@ export function buildTrack(trackDef, seed = 7) {
 }
 
 function decorate(segments, rng, trackDef) {
-  const kinds = trackDef.scenery && trackDef.scenery.length ? trackDef.scenery : SCENERY_KINDS;
+  const allKinds = trackDef.scenery && trackDef.scenery.length ? trackDef.scenery : SCENERY_KINDS;
+  // Signs/banners only as occasional accents, not every other segment.
+  const kinds = allKinds.filter((k) => k !== "sign" && k !== "banner");
+  const pick = () => {
+    const roll = rng();
+    return roll < 0.07
+      ? allKinds[Math.floor(roll / 0.07 * allKinds.length) % allKinds.length]
+      : kinds[Math.floor((roll - 0.07) / 0.93 * kinds.length) % kinds.length];
+  };
   for (let i = 8; i < segments.length; i++) {
     const seg = segments[i];
     if (i % 2 === 0) {
-      seg.sprites.push({ kind: kinds[Math.floor(rng() * kinds.length)], offset: -2.3 - rng() * 2.4, scale: 0.9 + rng() * 0.8 });
+      seg.sprites.push({ kind: pick(), offset: -2.3 - rng() * 2.4, scale: 0.9 + rng() * 0.8 });
     }
     if (i % 2 === 1) {
-      seg.sprites.push({ kind: kinds[Math.floor(rng() * kinds.length)], offset: 2.3 + rng() * 2.4, scale: 0.9 + rng() * 0.8 });
+      seg.sprites.push({ kind: pick(), offset: 2.3 + rng() * 2.4, scale: 0.9 + rng() * 0.8 });
     }
-    if (i % 13 === 3) {
-      seg.sprites.push({ kind: "banner", offset: i % 26 === 3 ? -3.4 : 3.4, scale: 1.0 });
+    if (i % 29 === 3) {
+      seg.sprites.push({ kind: "banner", offset: i % 58 === 3 ? -3.4 : 3.4, scale: 1.0 });
+    }
+    // Second, farther row for depth (smaller, offset wider).
+    if (i % 3 === 0) {
+      seg.sprites.push({ kind: pick(), offset: (i % 6 === 0 ? -1 : 1) * (5.2 + rng() * 2.6), scale: 1.3 + rng() * 0.9 });
     }
     if (i % 44 === 20) {
       seg.sprites.push({ kind: "arch", offset: 0, scale: 1 });

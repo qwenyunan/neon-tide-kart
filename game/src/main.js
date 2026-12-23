@@ -55,6 +55,7 @@ const state = {
   mode: "gp",
   cupRace: 0, cupPoints: {}, cupMedal: store.get("ntu-medal") || "",
   weather: "sunny", lightning: 0, thunderTimer: 4, mothership: null,
+  strikeWarning: null, lightningStrike: null,
   season: (() => { try { return JSON.parse(store.get("ntu-season") || "{}"); } catch { return {}; } })(),
   profile: (() => { try { return JSON.parse(store.get("ntu-profile") || "{}"); } catch { return {}; } })(),
   lasers: [], ghostSamples: [], ghostBest: null, ghostTime: 0,
@@ -183,6 +184,9 @@ function grantItem(racer) {
   // Racers further back draw stronger items — classic kart rubber-banding.
   const place = state.standings.findIndex((r) => r === racer) + 1;
   const roll = rng();
+  // Thunderstorm: the shield is the anti-lightning item, so it drops often.
+  if (state.weather === "storm" && roll < 0.38) racer.item = "shield";
+  else
   if (place <= 3) racer.item = roll < 0.35 ? "bubble" : roll < 0.65 ? "shield" : roll < 0.85 ? "cloak" : "magnet";
   else if (place <= 9) racer.item = ITEM_KEYS[Math.floor(rng() * ITEM_KEYS.length)];
   else racer.item = roll < 0.3 ? "turbo" : roll < 0.5 ? "comet" : roll < 0.68 ? "star" : roll < 0.85 ? "emp" : "magnet";
@@ -199,7 +203,7 @@ function useItem(racer) {
     if (racer.isPlayer) { audio.boost(); showBanner("WARP CORE!", "", 0.9); }
   } else if (item === "shield") {
     racer.shield = true;
-    if (racer.isPlayer) { audio.shield(); showBanner("FORCE SHIELD UP", "", 0.9); }
+    if (racer.isPlayer) { audio.shield(); showBanner("⚡ LIGHTNING SHIELD UP", "Blocks one lightning strike", 1.1); }
   } else if (item === "magnet") {
     // Cute mothership: abduct the nearest rival ahead for 1 second, then drop them.
     const target = state.racers.filter((r) => r !== racer && !r.hidden && !r.finished
@@ -743,6 +747,35 @@ function updateCollisions(dt) {
   }
 }
 
+// Thunderstorm lightning: randomly telegraphs one racer, then strikes.
+// The shield item is the counter — it absorbs the bolt and is consumed.
+function strikeRacer(target) {
+  state.lightning = 0.26;
+  state.lightningStrike = { target, life: 0.38 };
+  audio.thunder();
+  for (let i = 0; i < 26; i++) {
+    state.particles.push({
+      x: 640 + (target.x - state.racers[0].x) * 240 + (rng() - 0.5) * 90,
+      y: 430 + (rng() - 0.5) * 70,
+      vx: (rng() - 0.5) * 320, vy: -rng() * 240,
+      life: 0.5 + rng() * 0.5, size: 2 + rng() * 3,
+      color: i % 3 ? "#bfe3ff" : "#ffd23f",
+    });
+  }
+  if (target.shield || target.star > 0 || target.cloak > 0) {
+    if (target.shield) target.shield = false;
+    if (target.isPlayer) { audio.shield(); showBanner("⚡ SHIELD BLOCKED LIGHTNING!", "Anti-lightning shield consumed", 1.5); }
+    else showBanner(`⚡ ${target.def.name} BLOCKED IT`, "Shield absorbed the lightning", 1.2);
+    return;
+  }
+  target.spin = Math.max(target.spin, 1.5);
+  target.speed *= 0.28;
+  target.boost = 0;
+  target.charge = 0;
+  if (target.isPlayer) { audio.spin(); showBanner("⚡ STRUCK BY LIGHTNING!", "Grab a shield item to block the next bolt", 1.6); }
+  else showBanner(`⚡ LIGHTNING HIT ${target.def.name}!`, "Random storm strike — shield item blocks it", 1.3);
+}
+
 function assignKartsToSegments() {
   for (const seg of state.track.segments) seg.karts.length = 0;
   for (const racer of state.racers) {
@@ -754,12 +787,34 @@ function update(dt) {
   state.time += dt;
   if (state.bannerTimer > 0) state.bannerTimer -= dt;
   if (state.weather === "storm" && state.screen === "racing") {
-    state.thunderTimer -= dt;
-    if (state.thunderTimer <= 0) {
-      state.thunderTimer = 3.5 + rng() * 5;
-      state.lightning = 0.22;
-      audio.thunder();
+    if (state.strikeWarning) {
+      state.strikeWarning.timer -= dt;
+      if (state.strikeWarning.timer <= 0) {
+        const target = state.strikeWarning.target;
+        state.strikeWarning = null;
+        if (!target.finished && !target.hidden) strikeRacer(target);
+      }
+    } else {
+      state.thunderTimer -= dt;
+      if (state.thunderTimer <= 0) {
+        state.thunderTimer = 3.2 + rng() * 4.6;
+        state.lightning = 0.18;
+        audio.thunder();
+        // Most thunderclaps pick a random racer to strike after a warning.
+        if (rng() < 0.78) {
+          const pool = state.racers.filter((r) => !r.hidden && !r.finished && !r.abducted);
+          if (pool.length) {
+            const target = pool[Math.floor(rng() * pool.length)];
+            state.strikeWarning = { target, timer: 0.55 };
+            if (target.isPlayer) showBanner("⚡ LIGHTNING INCOMING!", target.shield ? "Your shield will block it" : "No shield — brace!", 0.8);
+          }
+        }
+      }
     }
+  }
+  if (state.lightningStrike) {
+    state.lightningStrike.life -= dt;
+    if (state.lightningStrike.life <= 0) state.lightningStrike = null;
   }
   if (state.lightning > 0) state.lightning -= dt;
   for (const p of state.particles) {
@@ -1056,7 +1111,8 @@ function stageShot(kind) {
         segmentIndex: segmentAt(state.track.segments, bubbleZ).index,
       });
       state.tideLevel = 0.92; state.tideState = "high"; state.shortcutOpen = true;
-      showBanner("FINAL LAP — EIFFEL NEON!", "8 items · star fuel · item boxes ahead!", 9);
+      state.lightningStrike = { target: state.racers[1], life: 9 };
+      showBanner("⚡ LIGHTNING STRIKE!", "Random storm bolt — shield item blocks it", 9);
     }
     const offsets = kind === "item"
       ? [0, 3400, 2100, -900, 4600, -1900, -3000, -4200, 5600, -5200, 1300, -6200, 6800, -7200, 8000, -8200]

@@ -50,7 +50,7 @@ node serve.ts
 - **[ ]** — pick your alien pilot · **G/C/T/V** — mode
 - **Shift** (steering) — drift; release for turbo + 1 charge
 - **F** — laser ahead (1 charge) · **G** — hover boost (1 charge)
-- **Space** — use item (Warp Core, Plasma Mine, Force Shield, Tractor
+- **Space** — use item (Warp Core, Plasma Mine, Lightning Shield, Tractor
   Beam, Comet, Cloak, EMP Pulse, Star Fuel) from `?` boxes
 - **P / Esc** pause · **R** restart · **Q** menu · **M** mute · **N** next cup race
 
@@ -81,11 +81,14 @@ MIT licensed; see `LICENSE`.
 - **Opponent learning**: the game profiles your laser, drift, hover and lane
   habits (saved locally). Rivals then weave against your laser, charge faster
   against your drift, block your favourite lane and hover when you hover.
-- **Weather (E in menu)**: ☀ Sunny or ⛈ Thunderstorm — rain, lightning,
-  thunder sound, puddle splashes and 18% less grip.
+- **Weather (E in menu)**: ☀ Sunny or ⛈ Thunderstorm — rain, thunder,
+  puddle splashes and 18% less grip. **Lightning randomly targets a racer**
+  (warning reticle first, then the bolt spins them out); the **shield item
+  blocks one strike** and drops far more often in storms.
 - **Season save**: points, wins, podiums and unlocks persist in localStorage.
   Reverse layouts unlock with season points (🔒 on the menu cards).
 - **Sound**: fully procedural WebAudio — engine, laser, hover, slipstream,
   countdown, thunder and music. No audio files.
 
 - **Mothership item** (one of the 8, no extra items): a cute pink mothership abducts the nearest rival ahead, lifts them for exactly 1 second, then drops them back onto the track spinning.
+- **Polished procedural art**: gradient glass HUD with speed gauge and highlighted standings, shaded clouds/stars, ridgeline-lit parallax hills, detailed White House/Eiffel landmarks, textured asphalt/neon/metal surfaces with wet sheen, gradient UFO hulls with panel lines, side pods, glowing rim lights and particle trails, denser two-row roadside scenery, and a soft vignette — still zero assets.

@@ -40,19 +40,53 @@ function text(ctx, str, x, y, size, color, align = "left", weight = "bold") {
 }
 
 function panel(ctx, x, y, w, h, fill = "rgba(8,24,38,0.72)") {
-  roundRect(ctx, x, y, w, h, 14);
-  ctx.fillStyle = fill;
+  // Layered glass panel: drop shadow, vertical gradient, top sheen, rim.
+  roundRect(ctx, x + 3, y + 5, w, h, 14);
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 2;
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, fill);
+  g.addColorStop(1, "rgba(4,12,26,0.88)");
+  roundRect(ctx, x, y, w, h, 14);
+  ctx.fillStyle = g;
+  ctx.fill();
+  roundRect(ctx, x + 2, y + 2, w - 4, Math.min(26, h * 0.42), 12);
+  ctx.fillStyle = "rgba(255,255,255,0.10)";
+  ctx.fill();
+  roundRect(ctx, x, y, w, h, 14);
+  ctx.strokeStyle = "rgba(180,235,255,0.55)";
+  ctx.lineWidth = 1.6;
   ctx.stroke();
+  ctx.fillStyle = "rgba(127,231,255,0.85)";
+  ctx.fillRect(x + 14, y + 1.5, Math.min(64, w - 28), 2.5);
+}
+
+function glowDot(ctx, x, y, r, color) {
+  ctx.globalAlpha *= 0.28;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha /= 0.28;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, Math.max(0.7, r * 0.34), 0, Math.PI * 2); ctx.fill();
+}
+
+function vignette(ctx) {
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.95);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(0.78, "rgba(0,0,0,0.06)");
+  g.addColorStop(1, "rgba(2,6,16,0.34)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 // ---------------------------------------------------------------- sky & backdrop
 function drawBackdrop(ctx, trackDef, skyOffset) {
-  const grad = ctx.createLinearGradient(0, 0, 0, H * 0.62);
+  const grad = ctx.createLinearGradient(0, 0, 0, H * 0.66);
   grad.addColorStop(0, trackDef.skyTop);
-  grad.addColorStop(1, trackDef.skyBottom);
+  grad.addColorStop(0.55, trackDef.skyBottom);
+  grad.addColorStop(1, trackDef.fog);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
   // Sun / moon with a soft halo.
@@ -62,53 +96,106 @@ function drawBackdrop(ctx, trackDef, skyOffset) {
   halo.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = halo;
   ctx.fillRect(sunX - 140, -20, 280, 280);
-  ctx.fillStyle = trackDef.sun;
+  const sunG = ctx.createRadialGradient(sunX - 12, 104, 4, sunX, 118, 44);
+  sunG.addColorStop(0, "#ffffff");
+  sunG.addColorStop(0.55, trackDef.sun);
+  sunG.addColorStop(1, "rgba(255,180,80,0.25)");
+  ctx.fillStyle = sunG;
   ctx.beginPath(); ctx.arc(sunX, 118, 42, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(sunX, 118, 54, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.beginPath(); ctx.arc(sunX, 118, 68, 0, Math.PI * 2); ctx.stroke();
   // Clouds (or stars on the night harbor).
   const darkSky = trackDef.surface !== "asphalt" || ["moon","nebula","station","aurora","atlantis","mothership"].includes(trackDef.landmark);
   ctx.fillStyle = darkSky ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.85)";
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 46; i++) {
     const cx = ((i * 173 - skyOffset * (0.2 + (i % 3) * 0.12)) % (W + 220) + W + 220) % (W + 220) - 110;
-    const cy = 36 + (i * 47) % 170;
+    const cy = 28 + (i * 47) % 185;
     if (darkSky) {
-      ctx.fillRect(cx, cy, 3, 3);
-    } else {
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 46, 15, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(cx + 30, cy + 5, 34, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const r = 1 + (i % 3) * 0.8;
+      ctx.globalAlpha = 0.45 + (i % 5) * 0.13;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      if (i % 7 === 0) {
+        ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, cy); ctx.lineTo(cx + 7, cy);
+        ctx.moveTo(cx, cy - 7); ctx.lineTo(cx, cy + 7);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (i < 20) {
+      const s = 0.7 + (i % 4) * 0.22;
+      ctx.fillStyle = "rgba(120,160,200,0.35)";
+      ctx.beginPath(); ctx.ellipse(cx + 4, cy + 9 * s, 52 * s, 15 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      for (const [ox, oy, rx, ry] of [[-34, 3, 34, 13], [0, -6, 44, 18], [36, 3, 32, 12], [8, 6, 48, 13]]) {
+        ctx.beginPath(); ctx.ellipse(cx + ox * s, cy + oy * s, rx * s, ry * s, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.beginPath(); ctx.ellipse(cx - 10 * s, cy - 12 * s, 26 * s, 9 * s, -0.15, 0, Math.PI * 2); ctx.fill();
     }
   }
   // Two parallax hill / skyline layers.
-  for (const [color, base, amp, speed] of [
-    [trackDef.far, H * 0.52, 54, 0.35],
-    [trackDef.near, H * 0.58, 38, 0.7],
+  for (const [color, base, amp, speed, layer] of [
+    [trackDef.far, H * 0.52, 54, 0.35, 0],
+    [trackDef.near, H * 0.58, 38, 0.7, 1],
   ]) {
-    ctx.fillStyle = color;
+    const hg = ctx.createLinearGradient(0, base - amp - 20, 0, H * 0.64);
+    hg.addColorStop(0, color);
+    hg.addColorStop(1, "rgba(6,14,26,0.92)");
+    ctx.fillStyle = hg;
     ctx.beginPath();
     ctx.moveTo(0, H * 0.62);
-    for (let x = 0; x <= W; x += 32) {
+    for (let x = 0; x <= W; x += 16) {
       const y = base - Math.abs(Math.sin((x + skyOffset * speed) * 0.006)) * amp
-        - Math.sin((x + skyOffset * speed) * 0.017) * 12;
+        - Math.sin((x + skyOffset * speed) * 0.017) * 12
+        - Math.sin((x + skyOffset * speed) * 0.043) * 4;
       ctx.lineTo(x, y);
     }
     ctx.lineTo(W, H * 0.62);
     ctx.closePath();
     ctx.fill();
+    // Ridgeline light + scattered tree/window texture on the near layer.
+    ctx.strokeStyle = layer ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.16)";
+    ctx.lineWidth = layer ? 2.4 : 1.6;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 16) {
+      const y = base - Math.abs(Math.sin((x + skyOffset * speed) * 0.006)) * amp
+        - Math.sin((x + skyOffset * speed) * 0.017) * 12
+        - Math.sin((x + skyOffset * speed) * 0.043) * 4;
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    if (layer) {
+      for (let i = 0; i < 90; i++) {
+        const tx = ((i * 149 - skyOffset * speed) % (W + 40) + W + 40) % (W + 40) - 20;
+        const ty = base - Math.abs(Math.sin((tx + skyOffset * speed) * 0.006)) * amp + 12 + (i * 29) % 44;
+        ctx.fillStyle = i % 5 === 0 ? "rgba(255,220,130,0.85)" : "rgba(0,0,0,0.30)";
+        ctx.beginPath(); ctx.arc(tx, ty, i % 5 === 0 ? 1.8 : 3.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
   }
   // Spectator UFOs hovering over the landmark, searchlights sweeping.
   for (let i = 0; i < 7; i++) {
     const ux = ((i * 211 - skyOffset * (0.5 + (i % 3) * 0.2)) % (W + 240) + W + 240) % (W + 240) - 120;
     const uy = 74 + (i * 41) % 150 + Math.sin(skyOffset * 0.02 + i * 2) * 7;
-    ctx.fillStyle = "rgba(20,30,52,0.88)";
-    ctx.beginPath(); ctx.ellipse(ux, uy, 34, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(191,233,255,0.85)";
-    ctx.beginPath(); ctx.ellipse(ux, uy - 7, 17, 10, 0, Math.PI, 0); ctx.fill();
+    const ug = ctx.createLinearGradient(ux, uy - 16, ux, uy + 12);
+    ug.addColorStop(0, "rgba(90,120,165,0.95)");
+    ug.addColorStop(0.55, "rgba(28,42,70,0.95)");
+    ug.addColorStop(1, "rgba(10,16,32,0.95)");
+    ctx.fillStyle = ug;
+    ctx.beginPath(); ctx.ellipse(ux, uy, 36, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(180,235,255,0.6)"; ctx.lineWidth = 1.4; ctx.stroke();
+    const dg = ctx.createLinearGradient(ux, uy - 20, ux, uy);
+    dg.addColorStop(0, "rgba(235,250,255,0.95)");
+    dg.addColorStop(1, "rgba(127,231,255,0.45)");
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.ellipse(ux, uy - 6, 18, 12, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.beginPath(); ctx.ellipse(ux - 6, uy - 13, 6, 3.4, -0.5, 0, Math.PI * 2); ctx.fill();
     for (let l = 0; l < 5; l++) {
-      ctx.fillStyle = (i + l) % 2 ? "#ffd23f" : "#ff3fa4";
-      ctx.beginPath(); ctx.arc(ux - 24 + l * 12, uy + 5, 2.6, 0, Math.PI * 2); ctx.fill();
+      glowDot(ctx, ux - 24 + l * 12, uy + 6, 2.4, (i + l) % 2 ? "#ffd23f" : "#ff3fa4");
     }
     ctx.fillStyle = "rgba(255,243,166,0.13)";
     polygon(ctx, [[ux - 8, uy + 9], [ux + 8, uy + 9], [ux + 52, H * 0.60], [ux - 52, H * 0.60]],
@@ -166,14 +253,60 @@ function drawLandmark(ctx, def, skyOffset) {
     case "whitehouse": {
       ctx.fillStyle = "rgba(23,63,95,0.35)";
       ctx.fillRect(cx - 272, base - 128, 560, 140);
-      ctx.fillStyle = "#f4f6f8";
+      // Side wings, shaded facade, portico, hedges and fence.
+      ctx.fillStyle = "#d7dee6";
+      ctx.fillRect(cx - 392, base - 96, 120, 96);
+      ctx.fillRect(cx + 272, base - 96, 120, 96);
+      polygon(ctx, [[cx - 402, base - 96], [cx - 332, base - 126], [cx - 262, base - 96]], "#7d8b9a");
+      polygon(ctx, [[cx + 262, base - 96], [cx + 332, base - 126], [cx + 402, base - 96]], "#7d8b9a");
+      const facade = ctx.createLinearGradient(cx - 280, base - 140, cx + 280, base);
+      facade.addColorStop(0, "#ffffff");
+      facade.addColorStop(0.55, "#eef2f6");
+      facade.addColorStop(1, "#c3cedb");
+      ctx.fillStyle = facade;
       ctx.fillRect(cx - 280, base - 140, 560, 140);
       polygon(ctx, [[cx - 305, base - 140], [cx, base - 205], [cx + 305, base - 140]], "#8a97a5");
-      ctx.fillStyle = "#ffffff";
-      for (let i = 0; i < 8; i++) ctx.fillRect(cx - 238 + i * 68, base - 132, 20, 132);
-      ctx.fillStyle = "#33546e";
-      for (let i = 0; i < 7; i++) ctx.fillRect(cx - 204 + i * 68, base - 108, 28, 42);
+      polygon(ctx, [[cx, base - 205], [cx + 305, base - 140], [cx, base - 140]], "#6e7d8e");
+      ctx.fillStyle = "#aeb9c6";
+      ctx.fillRect(cx - 280, base - 146, 560, 9);
+      for (let i = 0; i < 8; i++) {
+        const colX = cx - 238 + i * 68;
+        const cg = ctx.createLinearGradient(colX, 0, colX + 20, 0);
+        cg.addColorStop(0, "#ffffff"); cg.addColorStop(1, "#aeb9c6");
+        ctx.fillStyle = cg;
+        ctx.fillRect(colX, base - 132, 20, 132);
+        ctx.fillRect(colX - 3, base - 136, 26, 7);
+        ctx.fillRect(colX - 3, base - 8, 26, 8);
+      }
+      for (let i = 0; i < 7; i++) {
+        const wx = cx - 204 + i * 68;
+        ctx.fillStyle = "#24425c";
+        ctx.fillRect(wx, base - 108, 28, 42);
+        ctx.fillStyle = "rgba(160,220,255,0.85)";
+        ctx.fillRect(wx + 3, base - 105, 10, 36);
+        ctx.fillStyle = "#f7e8b0";
+        ctx.fillRect(wx + 16, base - 96, 8, 12);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(wx + 14, base - 108); ctx.lineTo(wx + 14, base - 66); ctx.stroke();
+      }
+      ctx.fillStyle = "#24425c";
       ctx.fillRect(cx - 14, base - 52, 28, 52);
+      ctx.fillStyle = "#ffd23f";
+      ctx.beginPath(); ctx.arc(cx + 8, base - 26, 3, 0, Math.PI * 2); ctx.fill();
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = "#1f6e3d";
+        ctx.beginPath(); ctx.ellipse(cx + side * 300, base - 8, 105, 20, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2e8b57";
+        for (let i = 0; i < 12; i++) {
+          ctx.beginPath(); ctx.arc(cx + side * (215 + i * 15), base - 18 - (i % 3) * 6, 11, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.strokeStyle = "rgba(20,32,48,0.8)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - 430, base - 2); ctx.lineTo(cx + 430, base - 2); ctx.stroke();
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 29; i++) {
+        ctx.beginPath(); ctx.moveTo(cx - 420 + i * 30, base); ctx.lineTo(cx - 420 + i * 30, base - 20); ctx.stroke();
+      }
       ctx.strokeStyle = "#8a97a5"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(cx, base - 205); ctx.lineTo(cx, base - 262); ctx.stroke();
       ctx.fillStyle = "#c22e3e"; ctx.fillRect(cx, base - 262, 52, 19);
@@ -192,12 +325,21 @@ function drawLandmark(ctx, def, skyOffset) {
         ctx.beginPath(); ctx.moveTo(cx - w / 2, y); ctx.lineTo(cx + w / 2, y - 42); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(cx + w / 2, y); ctx.lineTo(cx - w / 2, y - 42); ctx.stroke();
       }
-      ctx.fillStyle = "#ffd23f";
-      ctx.beginPath(); ctx.arc(cx, base - 345, 9, 0, Math.PI * 2); ctx.fill();
-      for (let i = 0; i < 26; i++) {
-        ctx.fillStyle = i % 2 ? "#ffd23f" : "#ff8ae2";
-        const t = i / 26, side = i % 2 ? 1 : -1;
-        ctx.beginPath(); ctx.arc(cx + side * (150 - t * 136), base - t * 330, 3.4, 0, Math.PI * 2); ctx.fill();
+      // Inner arch, lattice diagonals and glowing bulbs.
+      ctx.strokeStyle = "rgba(255,210,120,0.85)"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, base - 6, 92, Math.PI, 0); ctx.stroke();
+      ctx.strokeStyle = "rgba(42,26,61,0.85)"; ctx.lineWidth = 3.4;
+      for (let i = 0; i < 7; i++) {
+        const y0 = base - i * 46, w0 = 150 - i * 19, w1 = 150 - (i + 1) * 19;
+        ctx.beginPath(); ctx.moveTo(cx - w0, y0); ctx.lineTo(cx - w1, y0 - 46); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + w0, y0); ctx.lineTo(cx + w1, y0 - 46); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - w0, y0); ctx.lineTo(cx + w1, y0 - 46); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx + w0, y0); ctx.lineTo(cx - w1, y0 - 46); ctx.stroke();
+      }
+      glowDot(ctx, cx, base - 345, 7, "#ffd23f");
+      for (let i = 0; i < 34; i++) {
+        const t = i / 34, side = i % 2 ? 1 : -1;
+        glowDot(ctx, cx + side * (150 - t * 136), base - t * 330, 2.7, i % 3 ? "#ffd23f" : "#ff8ae2");
       }
       break;
     }
@@ -397,6 +539,20 @@ function renderSegment(ctx, trackDef, x1, y1, w1, x2, y2, w2, colorBand) {
   const surface = trackDef.surface || "asphalt";
   ctx.fillStyle = colorBand ? trackDef.grassA : trackDef.grassB;
   ctx.fillRect(0, y2, W, y1 - y2);
+  // Ground texture: deterministic speckle + mow sheen, denser near camera.
+  const bandH = Math.max(1, y1 - y2);
+  if (bandH > 2.2) {
+    const seed = Math.round(y1 * 7 + w1);
+    ctx.fillStyle = colorBand ? "rgba(255,255,255,0.13)" : "rgba(0,0,0,0.14)";
+    const dots = Math.min(26, 4 + Math.floor(bandH * 1.6));
+    for (let i = 0; i < dots; i++) {
+      const gx = ((seed * (i + 3) * 37) % 997) / 997 * W;
+      const gy = y2 + (((seed + i * 53) % 89) / 89) * bandH;
+      ctx.fillRect(gx, gy, Math.max(1, bandH * 0.16), Math.max(1, bandH * 0.10));
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.fillRect(0, y2, W, bandH * 0.28);
+  }
   if (colorBand) {
     ctx.fillStyle = "rgba(255,255,255,0.10)";
     ctx.fillRect(0, y2, W * 0.16, Math.max(1, (y1 - y2) * 0.4));
@@ -406,6 +562,17 @@ function renderSegment(ctx, trackDef, x1, y1, w1, x2, y2, w2, colorBand) {
     colorBand ? trackDef.rumbleA : trackDef.rumbleB);
   polygon(ctx, [[x1 - w1, y1], [x1 + w1, y1], [x2 + w2, y2], [x2 - w2, y2]],
     colorBand ? trackDef.roadA : trackDef.roadB);
+  // Wet-look centre sheen + glowing road edges on every surface.
+  polygon(ctx, [[x1 - w1 * 0.42, y1], [x1 + w1 * 0.10, y1], [x2 + w2 * 0.10, y2], [x2 - w2 * 0.42, y2]],
+    "rgba(255,255,255,0.075)");
+  polygon(ctx, [[x1 + w1 * 0.55, y1], [x1 + w1 * 0.92, y1], [x2 + w2 * 0.92, y2], [x2 + w2 * 0.55, y2]],
+    "rgba(0,0,0,0.10)");
+  for (const edge of [-1, 1]) {
+    polygon(ctx, [
+      [x1 + edge * w1 - l1 * 0.7, y1], [x1 + edge * w1 + l1 * 0.7, y1],
+      [x2 + edge * w2 + l2 * 0.7, y2], [x2 + edge * w2 - l2 * 0.7, y2],
+    ], surface === "asphalt" ? "rgba(255,255,255,0.75)" : trackDef.lane);
+  }
 
   if (surface === "neon") {
     // Glowing light-track: bright edges, centre spine, cross bars.
@@ -453,11 +620,20 @@ function renderSegment(ctx, trackDef, x1, y1, w1, x2, y2, w2, colorBand) {
           [x2 + laneX * w2 + l2, y2], [x2 + laneX * w2 - l2, y2],
         ], trackDef.lane);
       }
-      ctx.fillStyle = "rgba(255,255,255,0.16)";
-      const sp = Math.max(1, w1 * 0.008);
-      for (let i = 0; i < 6; i++) {
-        const fx = x1 + (((i * 37) % 17) / 17 - 0.5) * 1.7 * w1;
-        ctx.fillRect(fx, y2 + ((i * 13) % 7) / 7 * Math.max(1, y1 - y2), sp, sp);
+      const sp = Math.max(1, w1 * 0.007);
+      for (let i = 0; i < 22; i++) {
+        ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.22)";
+        const fx = x1 + ((((i * 37 + Math.round(y1)) % 23) / 23) - 0.5) * 1.84 * w1;
+        ctx.fillRect(fx, y2 + ((i * 13) % 11) / 11 * Math.max(1, y1 - y2), sp * 1.7, sp);
+      }
+      // Hairline cracks near the camera.
+      if (y1 - y2 > 7) {
+        ctx.strokeStyle = "rgba(12,16,22,0.35)"; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x1 - w1 * 0.55, y1);
+        ctx.lineTo(x1 - w1 * 0.42, y2 + (y1 - y2) * 0.55);
+        ctx.lineTo(x1 - w1 * 0.30, y2);
+        ctx.stroke();
       }
     }
   }
@@ -507,10 +683,23 @@ export function drawKart(ctx, cx, cy, width, racer, opts = {}) {
     ctx.lineTo(0, h * (0.42 + (opts.flame || 0) * 0.2));
     ctx.closePath(); ctx.fill();
   }
+  // Particle trail streaming behind/below the saucer.
+  if (w > 34) {
+    for (let i = 0; i < 9; i++) {
+      const t = ((opts.time || 0) * 2.2 + i / 9 + racer.number * 0.13) % 1;
+      const px = Math.sin(i * 2.7 + racer.number) * w * (0.10 + t * 0.30);
+      const py = -h * 0.05 + t * h * 0.62;
+      ctx.globalAlpha = (1 - t) * 0.75;
+      glowDot(ctx, px, py, Math.max(1.2, w * 0.020 * (1 - t * 0.5)),
+        i % 3 ? racer.def.trim : "#7fe7ff");
+    }
+    ctx.globalAlpha = opts.cloak ? 0.35 : opts.ghost ? 0.55 : 1;
+  }
   const shape = racer.def.shape || 0;
   const bodyGrad = ctx.createLinearGradient(0, -h * 0.85, 0, h * 0.05);
-  bodyGrad.addColorStop(0, racer.def.body);
-  bodyGrad.addColorStop(1, shade(racer.def.body, -46));
+  bodyGrad.addColorStop(0, shade(racer.def.body, 52));
+  bodyGrad.addColorStop(0.45, racer.def.body);
+  bodyGrad.addColorStop(1, shade(racer.def.body, -58));
   ctx.fillStyle = bodyGrad;
   // Saucer hull by shape.
   if (shape === 1) {          // ring ship
@@ -538,13 +727,33 @@ export function drawKart(ctx, cx, cy, width, racer, opts = {}) {
     ctx.fillStyle = "rgba(255,255,255,0.30)";
     ctx.beginPath(); ctx.ellipse(-w * 0.14, -h * 0.44, w * 0.26, h * 0.12, -0.3, 0, Math.PI * 2); ctx.fill();
   }
+  // Hull detail: dark underside, trim band, panel arcs, rivets, side pods.
+  ctx.fillStyle = "rgba(8,14,26,0.42)";
+  ctx.beginPath(); ctx.ellipse(0, -h * 0.13, w * 0.44, h * 0.17, 0, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = racer.def.trim;
+  ctx.lineWidth = Math.max(1.6, w * 0.022);
+  ctx.beginPath(); ctx.ellipse(0, -h * 0.28, w * 0.50, h * 0.30, 0, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.lineWidth = Math.max(1, w * 0.012);
+  for (const rr of [0.36, 0.24]) {
+    ctx.beginPath(); ctx.ellipse(0, -h * 0.30, w * rr, h * rr * 0.58, 0, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  }
+  for (const side of [-1, 1]) {
+    const podG = ctx.createLinearGradient(side * w * 0.52, -h * 0.4, side * w * 0.52, -h * 0.05);
+    podG.addColorStop(0, shade(racer.def.body, 34));
+    podG.addColorStop(1, shade(racer.def.body, -64));
+    ctx.fillStyle = podG;
+    ctx.beginPath(); ctx.ellipse(side * w * 0.50, -h * 0.24, w * 0.10, h * 0.15, side * 0.35, 0, Math.PI * 2); ctx.fill();
+    glowDot(ctx, side * w * 0.54, -h * 0.20, Math.max(1.6, w * 0.026), racer.def.trim);
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.beginPath(); ctx.ellipse(-w * 0.18, -h * 0.46, w * 0.20, h * 0.075, -0.28, 0, Math.PI * 2); ctx.fill();
   // Rim lights blinking around the hull.
   for (let i = 0; i < 9; i++) {
     const a = Math.PI * (0.08 + i * 0.105);
     const lx = Math.cos(a) * w * 0.50, ly = -h * 0.28 + Math.sin(a) * h * 0.30;
     const on = Math.floor((opts.time || 0) * 6 + i + racer.number) % 2 === 0;
-    ctx.fillStyle = on ? "#ffd23f" : racer.def.trim;
-    ctx.beginPath(); ctx.arc(lx, ly, Math.max(1.6, w * 0.028), 0, Math.PI * 2); ctx.fill();
+    glowDot(ctx, lx, ly, Math.max(1.6, w * 0.028), on ? "#ffd23f" : racer.def.trim);
   }
   // Number roundel on the hull.
   ctx.fillStyle = "#ffffff";
@@ -559,8 +768,19 @@ export function drawKart(ctx, cx, cy, width, racer, opts = {}) {
     ctx.fillStyle = racer.def.trim;
     ctx.beginPath(); ctx.arc(side * headR * 1.05, headY - headR * 1.78, Math.max(2, w * 0.035), 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = racer.def.skin;
+  const headG = ctx.createRadialGradient(-headR * 0.4, headY - headR * 0.55, headR * 0.2, 0, headY, headR * 1.5);
+  headG.addColorStop(0, shade(racer.def.skin, 46));
+  headG.addColorStop(0.6, racer.def.skin);
+  headG.addColorStop(1, shade(racer.def.skin, -42));
+  ctx.fillStyle = headG;
   ctx.beginPath(); ctx.ellipse(0, headY, headR, headR * 1.18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,120,170,0.55)";
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(side * headR * 0.62, headY + headR * 0.42, headR * 0.24, headR * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Flight-suit collar under the chin.
+  ctx.fillStyle = racer.def.trim;
+  ctx.beginPath(); ctx.ellipse(0, headY + headR * 1.16, headR * 0.78, headR * 0.34, 0, 0, Math.PI); ctx.fill();
   ctx.fillStyle = "#101826";
   for (const side of [-1, 1]) {
     ctx.beginPath(); ctx.ellipse(side * headR * 0.42, headY - headR * 0.08, headR * 0.30, headR * 0.44, side * 0.35, 0, Math.PI * 2); ctx.fill();
@@ -612,7 +832,24 @@ function drawScenery(ctx, kind, cx, cy, size, trackDef) {
   const s = size;
   ctx.save();
   ctx.translate(cx, cy);
-  if (kind === "palm" || kind === "pine") {
+  if (kind === "pine") {
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.ellipse(0, s * 0.03, s * 0.44, s * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#5a3d24";
+    ctx.fillRect(-s * 0.06, -s * 0.34, s * 0.12, s * 0.34);
+    for (let tier = 0; tier < 4; tier++) {
+      const tw = s * (0.62 - tier * 0.13), ty = -s * (0.28 + tier * 0.30);
+      const tg = ctx.createLinearGradient(-tw, ty, tw, ty - s * 0.42);
+      tg.addColorStop(0, "#0f4d33"); tg.addColorStop(0.55, "#1c7a4d"); tg.addColorStop(1, "#35a866");
+      polygon(ctx, [[-tw, ty], [0, ty - s * 0.46], [tw, ty], [tw * 0.45, ty - s * 0.10], [-tw * 0.45, ty - s * 0.10]], "#1c7a4d");
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.moveTo(-tw, ty); ctx.lineTo(0, ty - s * 0.46); ctx.lineTo(tw, ty);
+      ctx.lineTo(tw * 0.45, ty - s * 0.10); ctx.lineTo(-tw * 0.45, ty - s * 0.10);
+      ctx.closePath(); ctx.fill();
+    }
+    glowDot(ctx, 0, -s * 1.52, Math.max(1.6, s * 0.045), "#ffd23f");
+  } else if (kind === "palm") {
     ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = Math.max(2, s * 0.07); ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * 0.12, -s * 0.6, s * 0.05, -s * 1.05); ctx.stroke();
     ctx.strokeStyle = kind === "palm" ? "#1f9d63" : "#176b4a";
@@ -650,8 +887,16 @@ function drawScenery(ctx, kind, cx, cy, size, trackDef) {
     ctx.fillStyle = "#fff3a6"; ctx.beginPath(); ctx.arc(s * 0.38, -s * 1.2, s * 0.09, 0, Math.PI * 2); ctx.fill();
   } else if (kind === "sign" || kind === "banner") {
     ctx.fillStyle = "#5a4632"; ctx.fillRect(-s * 0.05, -s * 0.95, s * 0.1, s * 0.95);
-    ctx.fillStyle = kind === "sign" ? "#173f8a" : "#ff5d73";
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.ellipse(0, s * 0.03, s * 0.42, s * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    const signG = ctx.createLinearGradient(0, -s * 1.28, 0, -s * 0.90);
+    if (kind === "sign") { signG.addColorStop(0, "#2a63c9"); signG.addColorStop(1, "#122f66"); }
+    else { signG.addColorStop(0, "#ff8aa0"); signG.addColorStop(1, "#d92b4a"); }
+    ctx.fillStyle = signG;
     roundRect(ctx, -s * 0.48, -s * 1.28, s * 0.96, s * 0.38, s * 0.08); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = Math.max(1.2, s * 0.03); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    roundRect(ctx, -s * 0.44, -s * 1.25, s * 0.88, s * 0.13, s * 0.06); ctx.fill();
     text(ctx, kind === "sign" ? "UFO →" : "GO!", 0, -s * 1.09, Math.max(8, s * 0.24), "#ffffff", "center");
   } else if (kind === "arch" || kind === "gantry") {
     const w = s * 5.4, h = s * 1.9;
@@ -777,7 +1022,7 @@ export function drawRace(ctx, state, cameraIdx = 0) {
     for (const sprite of seg.sprites) {
       const sx = seg.p1.screen.x + (scale * sprite.offset * ROAD_WIDTH * W) / 2;
       const size = (scale * 1500 * W) / 2 * sprite.scale;
-      if (size < 3 || size > 430 || sx < -size * 3 || sx > W + size * 3) continue;
+      if (size < 3 || size > 305 || sx < -size * 3 || sx > W + size * 3) continue;
       drawClipped(ctx, seg, () => drawScenery(ctx, sprite.kind, sx, seg.p1.screen.y, size * 0.62, def));
     }
     for (const pickup of seg.pickups) {
@@ -820,22 +1065,22 @@ export function drawRace(ctx, state, cameraIdx = 0) {
 
   drawTideWater(ctx, state);
   // Ambient light motes drifting through the scene.
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 130; i++) {
     const mx = ((i * 173 + state.time * (30 + (i % 5) * 17)) % (W + 40)) - 20;
-    const my = (i * 97 + Math.sin(state.time * 2 + i) * 22) % (H * 0.78);
-    ctx.globalAlpha = 0.25 + (i % 4) * 0.16;
-    ctx.fillStyle = ["#ffd23f", "#7fe7ff", "#ff8ae2", "#b6ff5e"][i % 4];
-    ctx.beginPath(); ctx.arc(mx, my, 1.6 + (i % 3), 0, Math.PI * 2); ctx.fill();
+    const my = (i * 97 + Math.sin(state.time * 2 + i) * 22) % (H * 0.82);
+    ctx.globalAlpha = 0.22 + (i % 4) * 0.15;
+    glowDot(ctx, mx, my, 1.3 + (i % 3) * 0.8, ["#ffd23f", "#7fe7ff", "#ff8ae2", "#b6ff5e"][i % 4]);
   }
   ctx.globalAlpha = 1;
   drawLasers(ctx, state, player, baseSegment);
   drawMothership(ctx, state, player, baseSegment);
+  drawLightningStrike(ctx, state, player);
   drawParticles(ctx, state);
   // The player's kart, anchored low-centre with steering lean and drift smoke.
   const speedRatio = player.speed / MAX_SPEED;
-  const playerW = 215;
+  const playerW = 202;
   const playerX = W / 2 + player.steerVisual * 26;
-  const playerYScreen = H - 26 + Math.sin(state.time * 24) * (1 + speedRatio * 2.4);
+  const playerYScreen = H - 52 + Math.sin(state.time * 24) * (1 + speedRatio * 2.4);
   drawKart(ctx, playerX, playerYScreen, playerW, player, {
     tilt: player.steerVisual * 0.10,
     spin: player.spin > 0 ? Math.sin(state.time * 18) * 0.55 : 0,
@@ -853,11 +1098,11 @@ export function drawRace(ctx, state, cameraIdx = 0) {
   if (state.screen === "countdown") drawCountdown(ctx, state);
   if (state.screen === "paused") drawPaused(ctx, state);
   if (state.banner && state.bannerTimer > 0) {
-    ctx.font = 'bold 50px "Trebuchet MS", Verdana, sans-serif';
-    const bannerW = Math.min(W - 80, Math.max(420, ctx.measureText(state.banner).width + 90));
-    panel(ctx, W / 2 - 70 - bannerW / 2, 118, bannerW, state.bannerSub ? 92 : 70, "rgba(8,24,38,0.52)");
-    text(ctx, state.banner, W / 2 - 70, state.bannerSub ? 150 : 154, 46, "#ffd23f", "center");
-    if (state.bannerSub) text(ctx, state.bannerSub, W / 2 - 70, 192, 22, "#ffffff", "center");
+    ctx.font = 'bold 40px "Trebuchet MS", Verdana, sans-serif';
+    const bannerW = Math.min(W - 560, Math.max(400, ctx.measureText(state.banner).width + 80));
+    panel(ctx, W / 2 - 70 - bannerW / 2, 124, bannerW, state.bannerSub ? 74 : 58, "rgba(8,24,38,0.60)");
+    text(ctx, state.banner, W / 2 - 70, state.bannerSub ? 148 : 153, 37, "#ffd23f", "center");
+    if (state.bannerSub) text(ctx, state.bannerSub, W / 2 - 70, 180, 19, "#ffffff", "center");
   }
 }
 
@@ -905,6 +1150,57 @@ function drawLasers(ctx, state, cameraRacer, baseSegment) {
   }
 }
 
+
+function racerScreenPos(state, cameraRacer, target) {
+  if (target === cameraRacer) return [W / 2, H - 185];
+  const dz = target.z - cameraRacer.z;
+  const y = clamp(H * 0.64 - dz / 40, H * 0.30, H * 0.72);
+  const x = W / 2 + (target.x - cameraRacer.x) * clamp(9500 / Math.max(500, Math.abs(dz)), 70, 330);
+  return [x, y];
+}
+
+function drawLightningStrike(ctx, state, cameraRacer) {
+  const warn = state.strikeWarning;
+  if (warn && warn.target) {
+    const [x, y] = racerScreenPos(state, cameraRacer, warn.target);
+    const pulse = 30 + Math.sin(state.time * 22) * 7;
+    ctx.strokeStyle = "rgba(255,210,63,0.95)"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y - 18, pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,93,115,0.9)";
+    ctx.beginPath(); ctx.arc(x, y - 18, pulse * 0.62, 0, Math.PI * 2); ctx.stroke();
+    text(ctx, "⚡", x, y - 18 - pulse - 16, 30, "#ffd23f", "center");
+    if (warn.target.shield) text(ctx, "SHIELD", x, y + pulse + 4, 14, "#7dff9a", "center");
+  }
+  const strike = state.lightningStrike;
+  if (!strike || !strike.target) return;
+  const [tx, ty] = racerScreenPos(state, cameraRacer, strike.target);
+  const topX = tx + 120;
+  const pts = [[topX, -10]];
+  for (let i = 1; i < 7; i++) {
+    const t = i / 7;
+    pts.push([topX + (tx - topX) * t + (i % 2 ? -34 : 26) * (1 - t), ty * t]);
+  }
+  pts.push([tx, ty - 24]);
+  for (const [width, color] of [[17, "rgba(127,180,255,0.45)"], [9, "#bfe3ff"], [4, "#ffffff"]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round";
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+    ctx.stroke();
+  }
+  // Branch forks + impact burst.
+  ctx.strokeStyle = "rgba(191,227,255,0.85)"; ctx.lineWidth = 3.4;
+  for (const [fx, fy, dx, dy] of [[0.35, 0.35, -74, 54], [0.58, 0.58, 66, 48], [0.78, 0.78, -52, 40]]) {
+    const bx = topX + (tx - topX) * fx, by = ty * fy;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + dx, by + dy); ctx.stroke();
+  }
+  glowDot(ctx, tx, ty - 24, 17, "#ffd23f");
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + state.time * 7;
+    glowDot(ctx, tx + Math.cos(a) * 42, ty - 24 + Math.sin(a) * 26, 3.2, i % 2 ? "#bfe3ff" : "#ffd23f");
+  }
+  text(ctx, `⚡ ${strike.target.def.name}`, tx, ty - 92, 19, "#ffd23f", "center");
+}
+
 function drawParticles(ctx, state) {
   for (const p of state.particles) {
     ctx.globalAlpha = clamp(p.life, 0, 1);
@@ -917,7 +1213,7 @@ function drawParticles(ctx, state) {
 function drawSpeedLines(ctx, state) {
   ctx.strokeStyle = `rgba(255,255,255,${0.35 * state.speedLines})`;
   ctx.lineWidth = 3;
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 9; i++) {
     const a = (i / 14) * Math.PI * 2 + state.time * 2;
     const r1 = 300 + (i % 3) * 60;
     ctx.beginPath();
@@ -976,8 +1272,14 @@ function drawHud(ctx, state, cameraIdx = 0) {
   // Speed + item, top-right.
   panel(ctx, W - 252, 20, 230, 104);
   const kmh = Math.round((player.speed / MAX_SPEED) * 148);
-  text(ctx, `${kmh}`, W - 150, 58, 46, "#ffffff", "center");
-  text(ctx, "km/h", W - 66, 70, 18, "#9fd8ff", "center");
+  // Speed arc gauge behind the number.
+  ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(W - 208, 58, 25, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+  ctx.strokeStyle = kmh > 125 ? "#ff5d73" : "#7fe7ff";
+  ctx.beginPath(); ctx.arc(W - 208, 58, 25, Math.PI * 0.85,
+    Math.PI * (0.85 + 1.3 * clamp(player.speed / MAX_SPEED, 0, 1))); ctx.stroke();
+  text(ctx, `${kmh}`, W - 122, 58, 42, "#ffffff", "center");
+  text(ctx, "km/h", W - 52, 70, 18, "#9fd8ff", "center");
   drawItemSlot(ctx, state, W - 232, 84, 190, 32, cameraIdx);
   // Pearls + drift charge, bottom-left.
   panel(ctx, 22, H - 118, 218, 88);
@@ -999,8 +1301,15 @@ function drawHud(ctx, state, cameraIdx = 0) {
   text(ctx, state.mode === "cup" ? `CUP RACE ${state.cupRace + 1}/4` : "STANDINGS", W - 232, 160, 16, "#9fd8ff");
   state.standings.forEach((racer, i) => {
     const y = 184 + i * rowH;
-    ctx.fillStyle = racer.def.body;
-    ctx.beginPath(); ctx.arc(W - 224, y, 8, 0, Math.PI * 2); ctx.fill();
+    if (racer === player) {
+      ctx.fillStyle = "rgba(255,210,63,0.28)";
+      roundRect(ctx, W - 244, y - rowH / 2 + 1, 214, rowH - 2, 7); ctx.fill();
+      ctx.fillStyle = "#ffd23f"; ctx.fillRect(W - 244, y - rowH / 2 + 1, 4, rowH - 2);
+    } else if (i % 2) {
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      roundRect(ctx, W - 244, y - rowH / 2 + 1, 214, rowH - 2, 7); ctx.fill();
+    }
+    glowDot(ctx, W - 224, y, 7, racer.def.body);
     text(ctx, `${i + 1}. ${racer.def.name}`, W - 206, y, rowH > 24 ? 17 : 14,
       racer === player ? "#ffd23f" : "#ffffff");
     const gap = racer.finished ? formatTime(racer.finishTime)
@@ -1020,8 +1329,8 @@ function drawMothership(ctx, state, player, baseSegment) {
   const dz = target.z - player.z;
   const t = clamp(1 - dz / (SEGMENT_LENGTH * 30), 0.15, 1);
   const cx = W / 2 + target.x * 300 * t;
-  const cy = 352 - t * 128 + Math.sin(state.time * 3) * 7;
-  const w = 120 + t * 300;
+  const cy = 330 - t * 118 + Math.sin(state.time * 3) * 7;
+  const w = 104 + t * 248;
   const lift = target.abducted > 0 ? clamp(1 - Math.abs(target.abducted - 0.5) * 2, 0, 1) : 0;
   // Tractor beam cone down to the victim.
   const beamBottomY = cy + 150 + t * 190 - lift * 60;
@@ -1037,12 +1346,23 @@ function drawMothership(ctx, state, player, baseSegment) {
   // Cute mothership: pink dome, big eyes, blush, heart lights.
   ctx.fillStyle = "rgba(20,30,52,0.30)";
   ctx.beginPath(); ctx.ellipse(cx, cy + w * 0.16, w * 0.52, w * 0.13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#ff8ae2";
+  const shipG = ctx.createLinearGradient(cx, cy - w * 0.18, cx, cy + w * 0.18);
+  shipG.addColorStop(0, "#ffc7f1");
+  shipG.addColorStop(0.5, "#ff8ae2");
+  shipG.addColorStop(1, "#c93a92");
+  ctx.fillStyle = shipG;
   ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.52, w * 0.17, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#ffb3ec";
-  ctx.beginPath(); ctx.ellipse(cx, cy - w * 0.05, w * 0.40, w * 0.13, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "rgba(191,233,255,0.92)";
+  ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = Math.max(1.6, w * 0.008); ctx.stroke();
+  ctx.fillStyle = "rgba(90,16,64,0.35)";
+  ctx.beginPath(); ctx.ellipse(cx, cy + w * 0.07, w * 0.42, w * 0.10, 0, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.beginPath(); ctx.ellipse(cx - w * 0.20, cy - w * 0.09, w * 0.20, w * 0.045, -0.22, 0, Math.PI * 2); ctx.fill();
+  const shipDome = ctx.createLinearGradient(cx, cy - w * 0.30, cx, cy);
+  shipDome.addColorStop(0, "rgba(240,252,255,0.97)");
+  shipDome.addColorStop(1, "rgba(127,231,255,0.55)");
+  ctx.fillStyle = shipDome;
   ctx.beginPath(); ctx.ellipse(cx, cy - w * 0.13, w * 0.24, w * 0.17, 0, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.stroke();
   // Alien captain face in the dome.
   ctx.fillStyle = "#8dff6a";
   ctx.beginPath(); ctx.ellipse(cx, cy - w * 0.14, w * 0.11, w * 0.10, 0, 0, Math.PI * 2); ctx.fill();
@@ -1065,7 +1385,7 @@ function drawMothership(ctx, state, player, baseSegment) {
 
 function drawWeather(ctx, state) {
   if (state.weather !== "storm") return;
-  ctx.fillStyle = "rgba(10,16,44,0.28)";
+  ctx.fillStyle = "rgba(10,16,44,0.16)";
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "rgba(190,225,255,0.75)";
   ctx.lineWidth = 2;
@@ -1084,7 +1404,7 @@ function drawWeather(ctx, state) {
     ctx.beginPath(); ctx.ellipse(x, y, 9 + (i % 4) * 4, 3.2, 0, 0, Math.PI * 2); ctx.stroke();
   }
   if (state.lightning > 0) {
-    ctx.fillStyle = `rgba(235,242,255,${Math.min(0.5, state.lightning * 2.2)})`;
+    ctx.fillStyle = `rgba(235,242,255,${Math.min(0.26, state.lightning * 1.4)})`;
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "rgba(160,200,255,0.85)"; ctx.lineWidth = 11;
     ctx.beginPath();
@@ -1095,7 +1415,7 @@ function drawWeather(ctx, state) {
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 5; ctx.stroke();
   }
   panel(ctx, 18, H - 196, 252, 34, "rgba(8,16,38,0.72)");
-  text(ctx, "⛈ THUNDERSTORM · grip -18%", 30, H - 174, 16, "#bfe3ff");
+  text(ctx, "⛈ STORM · grip -18% · shield blocks ⚡", 30, H - 174, 16, "#bfe3ff");
 }
 
 function drawMinimap(ctx, state, player) {
@@ -1202,10 +1522,24 @@ export function drawMenu(ctx, state) {
   ctx.fillStyle = def.grassB;
   for (let i = 0; i < 7; i++) ctx.fillRect(0, H * 0.60 + i * 42, W, 20);
   polygon(ctx, [[W * 0.30, H], [W * 0.70, H], [W * 0.545, H * 0.60], [W * 0.455, H * 0.60]], def.roadA);
+  // Menu road sheen, lane dashes and glowing edges.
+  polygon(ctx, [[W * 0.40, H], [W * 0.52, H], [W * 0.515, H * 0.60], [W * 0.485, H * 0.60]], "rgba(255,255,255,0.10)");
+  for (let i = 0; i < 6; i++) {
+    const t0 = i / 6, y0 = H - t0 * H * 0.40, y1 = H - (t0 + 0.07) * H * 0.40;
+    const hw0 = 14 - t0 * 10;
+    polygon(ctx, [[W / 2 - hw0, y0], [W / 2 + hw0, y0], [W / 2 + hw0 * 0.8, y1], [W / 2 - hw0 * 0.8, y1]], def.lane);
+  }
+  for (let i = 0; i < 90; i++) {
+    const gx = (i * 173) % W, gy = H * 0.62 + (i * 61) % (H * 0.36);
+    ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.16)";
+    ctx.fillRect(gx, gy, 5, 3);
+  }
   polygon(ctx, [[W * 0.285, H], [W * 0.30, H], [W * 0.455, H * 0.60], [W * 0.44, H * 0.60]], def.rumbleB);
   polygon(ctx, [[W * 0.70, H], [W * 0.715, H], [W * 0.56, H * 0.60], [W * 0.545, H * 0.60]], def.rumbleB);
   // Title block: name + mechanism hook + number string.
   panel(ctx, W / 2 - 560, 10, 1120, 118, "rgba(8,16,38,0.55)");
+  text(ctx, "NEON TIDE UFO", W / 2 + 3, 45, 56, "rgba(255,63,164,0.75)", "center");
+  text(ctx, "NEON TIDE UFO", W / 2 - 3, 39, 56, "rgba(127,231,255,0.75)", "center");
   text(ctx, "NEON TIDE UFO", W / 2, 42, 56, "#ffffff", "center");
   text(ctx, "16 pilots · 8 UFO shapes · 25 scenes ×2 = 50 layouts · 3 surfaces · 8 items · 4 modes",
     W / 2, 82, 22, "#ffd23f", "center");
@@ -1215,9 +1549,9 @@ export function drawMenu(ctx, state) {
   const order = state.racers.map((r, i) => i);
   order.forEach((racerIndex, slot) => {
     const row = Math.floor(slot / 8), col = slot % 8;
-    const cx = W / 2 + (col - 3.5) * (118 + row * 26);
-    const cy = 214 + row * 64;
-    drawKart(ctx, cx, cy, 92 + row * 22, state.racers[racerIndex],
+    const cx = W / 2 + (col - 3.5) * (122 + row * 24);
+    const cy = 202 + row * 62;
+    drawKart(ctx, cx, cy, 86 + row * 20, state.racers[racerIndex],
       { time: state.time, boost: slot % 5 === 0 });
   });
   // Selected pilot card + arrows.
@@ -1238,7 +1572,18 @@ export function drawMenu(ctx, state) {
     const selected = i === state.selectedTrack;
     panel(ctx, x, y, w, h, selected ? "rgba(255,210,63,0.97)" : "rgba(8,16,38,0.82)");
     const ink = selected ? "#173f5f" : "#ffffff";
-    const short = track.name.replace(" Reverse", " R").replace(" Circuit", "").replace(" Loop", "");
+    let short = track.name.replace(" Reverse", " R").replace(" Circuit", "").replace(" Loop", "")
+      .replace("White House", "White Hse").replace("Eiffel Tower GP", "Eiffel GP")
+      .replace("Coral Tide Coast", "Tide Coast").replace("Mothership Deck", "Mothership")
+      .replace("Great Wall Ridge", "Great Wall").replace("Liberty Harbor", "Liberty")
+      .replace("Aurora Icefield", "Aurora").replace("Shibuya Neon GP", "Shibuya GP")
+      .replace("Sydney Opera Bay", "Sydney Bay").replace("Rome Colosseum", "Rome")
+      .replace("London Clocktower", "London").replace("Table Mountain", "Table Mt")
+      .replace("Iceland Volcano", "Iceland").replace("Amazon Canopy", "Amazon")
+      .replace("Orbital Station", "Orbital").replace("Grand Canyon", "Grand Cyn")
+      .replace("Mars Canyon Run", "Mars Canyon").replace("Nebula Ringway", "Nebula")
+      .replace("Pyramid Sands", "Pyramids").replace("Mt. Fuji Sakura", "Mt. Fuji");
+    if (short.length > 15) short = short.slice(0, 14) + "…";
     text(ctx, `${i + 1}. ${short}`, x + 7, y + 12, 11, ink);
     const locked = i % 2 === 1 && (state.season.points || 0) < i * 2;
     text(ctx, locked ? `🔒 ${i * 2} season pts` : `${track.surface}${track.reverse ? " · rev" : ""}`,
@@ -1267,9 +1612,14 @@ export function drawMenu(ctx, state) {
   ctx.fillStyle = `rgba(230,59,78,${pulse})`;
   ctx.fill();
   ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, `▶  START — ${def.name}`, sx + sw / 2, sy + 38, 27, "#ffffff", "center");
-  text(ctx, "Shift drift→charge · F laser · G hover · Space item · P pause",
-    sx + sw / 2, sy + 74, 17, "#ffe3e8", "center");
+  const startG = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+  startG.addColorStop(0, "rgba(255,120,140,0.95)");
+  startG.addColorStop(1, "rgba(190,24,52,0.95)");
+  roundRect(ctx, sx + 3, sy + 3, sw - 6, sh - 6, 14);
+  ctx.fillStyle = startG; ctx.fill();
+  text(ctx, `▶  START — ${def.name}`, sx + sw / 2, sy + 38, 26, "#ffffff", "center");
+  text(ctx, "Shift drift · F laser · G hover · Space item",
+    sx + sw / 2, sy + 74, 16, "#ffe3e8", "center");
   state.uiRects.push({ id: "start", x: sx, y: sy, w: sw, h: sh });
 }
 
@@ -1294,11 +1644,21 @@ export function drawResults(ctx, state) {
     const racer = state.standings[place];
     if (!racer) continue;
     const baseY = 520;
-    ctx.fillStyle = ["#ffd23f", "#cfd8e3", "#e09a5a"][place];
+    const blockG = ctx.createLinearGradient(cx - 96, baseY - blockH, cx + 96, baseY);
+    blockG.addColorStop(0, ["#ffe98a", "#f2f6fb", "#f4c08a"][place]);
+    blockG.addColorStop(0.55, ["#ffd23f", "#cfd8e3", "#e09a5a"][place]);
+    blockG.addColorStop(1, ["#c99612", "#8a97a5", "#9c5f2e"][place]);
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(cx, baseY + 8, 112, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = blockG;
     roundRect(ctx, cx - 96, baseY - blockH, 192, blockH, 10); ctx.fill();
-    text(ctx, String(place + 1), cx, baseY - blockH / 2, 64, "#173f5f", "center");
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(cx - 96, baseY - blockH, 192, 12);
+    glowDot(ctx, cx, baseY - blockH + 34, 17, ["#ffd23f", "#e8ecf2", "#e09a5a"][place]);
+    text(ctx, String(place + 1), cx, baseY - blockH / 2 + 16, 58, "#173f5f", "center");
     drawKart(ctx, cx, baseY - blockH - 6, place === 0 ? 190 : 155, racer,
-      { name: true, time: state.time, boost: place === 0 });
+      { name: place !== 0, time: state.time, boost: place === 0 });
   }
   // Confetti.
   const colors = ["#ffd23f", "#ff5d73", "#7fe7ff", "#7dff9a", "#ff8ae2"];
@@ -1313,7 +1673,7 @@ export function drawResults(ctx, state) {
     ctx.restore();
   }
   for (let f = 0; f < 5; f++) {
-    const fx = 150 + f * 245, fy = 205 + (f % 2) * 55;
+    const fx = 120 + f * 260, fy = 168 + (f % 2) * 42;
     ctx.strokeStyle = colors[f % colors.length]; ctx.lineWidth = 3;
     for (let s = 0; s < 12; s++) {
       const a = (s / 12) * Math.PI * 2 + state.time;
@@ -1346,7 +1706,7 @@ export function drawResults(ctx, state) {
     ...(state.mode === "cup" ? [["Cup points", String(state.cupPoints[player.def.name] || 0)],
       ["Medal", state.cupMedal || (cupDone ? "—" : "race " + (state.cupRace + 1) + "/4")]] : []),
     ...(state.mode === "ghost" ? [["Ghost best", formatTime(state.ghostBest && state.ghostBest.time)]] : []),
-    ["Season save", `${state.season.points || 0} pts · ${state.season.unlocked || 25}/50`],
+    ["Season", `${state.season.points || 0} pts · ${state.season.unlocked || 25}/50`],
   ];
   panel(ctx, 36, 150, 304, 196 + Math.max(0, rows.length - 5) * 27);
   text(ctx, "YOUR RACE", 58, 186, 19, "#9fd8ff");
@@ -1386,4 +1746,5 @@ export function drawScene(ctx, state) {
     }
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, H / 2 - 2, W, 4);
   } else drawRace(ctx, state);
+  vignette(ctx);
 }
