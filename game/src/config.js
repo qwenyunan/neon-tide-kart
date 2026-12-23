@@ -1,4 +1,5 @@
-// Neon Tide Kart — shared constants, racers, items and the three original circuits.
+// Neon Tide Kart — 12 tide-shifting circuits (3 coasts x forward/reverse,
+// dawn/day/dusk/storm weather), 8 racers, 4 items. All procedural, offline.
 // Everything is procedural: no image, font, sound or library files are loaded.
 
 export const VIEW = { width: 1280, height: 720 };
@@ -35,7 +36,7 @@ export const ITEM_KEYS = Object.keys(ITEMS);
 
 // Each circuit is a list of [enter, hold, leave, curve, hill] road-building sections,
 // plus a palette. Curves are signed; hills rise and fall over the section.
-export const TRACKS = [
+const BASE_TRACKS = [
   {
     id: "coral", name: "Coral Coast Circuit", tagline: "Lighthouse bends, pearl shallows",
     skyTop: "#2f9be8", skyBottom: "#c9f2ff", sun: "#fff3a6", far: "#3d8fa8", near: "#2e7d6b",
@@ -70,6 +71,31 @@ export const TRACKS = [
     ],
   },
 ];
+
+// 3 coasts x 4 layouts = 12 circuits: forward, reverse, dusk and storm.
+// Reverse mirrors every curve; weather changes palette, grip and tide speed,
+// so each of the 12 drives differently, not just looks different.
+const VARIANTS = [
+  { suffix: "", tag: "Tide rises every lap", weather: "Clear", grip: 1.0, tideRate: 1.0, palette: {} },
+  { suffix: " Reverse", tag: "Mirrored bends · Breeze", weather: "Breeze", grip: 0.98, tideRate: 1.15, reverse: true,
+    palette: { skyTop: "#3a7bd5", skyBottom: "#ffe3b3", sun: "#fff0b0" } },
+  { suffix: " at Dusk", tag: "Slick dusk asphalt", weather: "Dusk", grip: 0.94, tideRate: 1.3,
+    palette: { skyTop: "#40256e", skyBottom: "#ff9e5e", sun: "#ffd23f", fog: "#e8a06a", grassA: "#4a7d4f", grassB: "#406e45" } },
+  { suffix: " Storm Surge", tag: "Rain · fastest tide", weather: "Storm", grip: 0.86, tideRate: 1.6,
+    palette: { skyTop: "#141c2e", skyBottom: "#3d5a73", sun: "#dfeaf5", fog: "#54707f", grassA: "#24503f", grassB: "#1e4536", roadA: "#3a424e", roadB: "#333b46", lane: "#bfe9ff" } },
+];
+export const TRACKS = BASE_TRACKS.flatMap((base) =>
+  VARIANTS.map((v, vi) => ({
+    ...base, ...v.palette,
+    id: vi === 0 ? base.id : `${base.id}-${["", "rev", "dusk", "storm"][vi]}`,
+    baseId: base.id,
+    name: base.name + v.suffix,
+    tagline: v.tag,
+    weather: v.weather, grip: v.grip, tideRate: v.tideRate, reverse: !!v.reverse,
+    sections: v.reverse
+      ? [...base.sections].reverse().map(([a, b, c, curve, hill]) => [a, b, c, -curve, -hill])
+      : base.sections,
+  })));
 
 export const DIFFICULTIES = [
   { id: "cruise", label: "CRUISE", aiScale: 0.92, blurb: "Learn the racing line" },

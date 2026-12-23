@@ -1,6 +1,9 @@
 // Neon Tide Kart — game state, input, kart physics, rival AI, items and race flow.
-// Original offline kart racer: 8 karts, 3 laps, 3 circuits, drift boosts,
-// item boxes, soap-bubble hazards, pearl lines and a full podium ceremony.
+// Original offline kart racer: 8 karts, 3 laps, 12 tide-shifting circuits,
+// drift boosts, item boxes, soap bubbles, pearl lines, podium ceremony.
+// Signature mechanic: the tide rises and falls during every race — high tide
+// floods a fast shortcut channel and slicks the asphalt, low tide exposes
+// sandbars that drag the edges of the road.
 import {
   VIEW, SEGMENT_LENGTH, MAX_SPEED, TOTAL_LAPS, RACERS, TRACKS, DIFFICULTIES,
   ITEM_KEYS, clamp, makeRng, overlap,
@@ -62,6 +65,7 @@ const state = {
   muted: false,
   uiRects: [],
   bumpCooldown: 0,
+  tideLevel: 0.35, tidePhase: 0, tideState: "rising", shortcutOpen: false,
 };
 state.standings = [...state.racers];
 
@@ -88,6 +92,8 @@ function resetRace() {
   state.driftCharge = 0;
   state.drifting = false;
   state.skyOffset = 0;
+  state.tidePhase = 0; state.tideLevel = 0.35;
+  state.tideState = "rising"; state.shortcutOpen = false;
   updateStandings();
 }
 
@@ -97,7 +103,7 @@ function startRace() {
   state.screen = "countdown";
   state.countdown = 3.4;
   state.lastCountBeep = 4;
-  showBanner(state.track.def.name, `${TOTAL_LAPS} laps — finish first!`, 2.6);
+  showBanner(state.track.def.name, `${TOTAL_LAPS} laps · ${state.track.def.weather} · watch the tide!`, 2.6);
 }
 
 function showBanner(main, sub = "", seconds = 1.8) {
@@ -195,6 +201,27 @@ function burst(at, count, color) {
   }
 }
 
+// ---------------------------------------------------------------- tide
+// The tide cycles roughly every 36s (faster in storm layouts) and its
+// baseline rises each lap, so lap 3 is wetter and slicker than lap 1.
+function updateTide(dt) {
+  const def = state.track.def;
+  const lap = Math.min(state.racers[0].lap, TOTAL_LAPS);
+  state.tidePhase += dt * (Math.PI * 2 / 36) * (def.tideRate || 1);
+  const baseline = 0.30 + (lap - 1) * 0.16;
+  state.tideLevel = clamp(baseline + Math.sin(state.tidePhase) * 0.34, 0.02, 0.98);
+  const wasOpen = state.shortcutOpen;
+  state.shortcutOpen = state.tideLevel > 0.64;
+  state.tideState = state.shortcutOpen ? "high"
+    : state.tideLevel < 0.30 ? "low"
+    : Math.cos(state.tidePhase) > 0 ? "rising" : "falling";
+  if (state.screen === "racing" && state.shortcutOpen !== wasOpen) {
+    if (state.shortcutOpen) showBanner("HIGH TIDE!", "Tide channel open — ride the left edge!", 1.6);
+    else showBanner("TIDE FALLING", "Channel closed — sandbars drag the edges", 1.4);
+  }
+}
+const tideGrip = () => (state.track.def.grip || 1) * (state.shortcutOpen ? 0.84 : state.tideState === "low" ? 1.06 : 1);
+
 // ---------------------------------------------------------------- physics
 function updatePlayer(dt) {
   const player = state.racers[0];
@@ -215,6 +242,18 @@ function updatePlayer(dt) {
   } else {
     const offroad = Math.abs(player.x) > 1;
     let topSpeed = MAX_SPEED * (offroad ? 0.40 : 1);
+    // Low tide: exposed sandbars drag both edges. High tide: the flooded
+    // left channel is a current-boosted shortcut.
+    if (state.tideState === "low" && Math.abs(player.x) > 0.82 && !offroad) topSpeed *= 0.72;
+    const inChannel = state.shortcutOpen && player.x < -0.72 && player.x > -1.25;
+    if (inChannel) {
+      topSpeed = Math.max(topSpeed, MAX_SPEED * 1.14);
+      if (rng() < 0.6) state.particles.push({
+        x: VIEW.width / 2 - 150 + (rng() - 0.5) * 120, y: VIEW.height - 50,
+        vx: -40 - rng() * 80, vy: -70 - rng() * 90,
+        life: 0.45, size: 4 + rng() * 6, color: "rgba(127,231,255,0.9)",
+      });
+    }
     if (player.boost > 0) topSpeed = MAX_SPEED * 1.34;
     if (gas) player.speed += (MAX_SPEED / 4.2) * dt * (player.boost > 0 ? 1.7 : 1);
     else player.speed -= (MAX_SPEED / 7) * dt;
@@ -223,9 +262,9 @@ function updatePlayer(dt) {
     player.speed = clamp(player.speed, 0, topSpeed);
 
     // Steering authority grows with speed; centrifugal force pushes wide in bends.
-    const steerPower = dt * (1.15 + speedRatio * 1.5) * (state.drifting ? 1.45 : 1);
+    const steerPower = dt * (1.15 + speedRatio * 1.5) * (state.drifting ? 1.45 : 1) * tideGrip();
     player.x += clamp(steerInput, -1, 1) * steerPower * clamp(speedRatio * 1.6, 0, 1);
-    player.x -= seg.curve * speedRatio * speedRatio * dt * 0.30;
+    player.x -= seg.curve * speedRatio * speedRatio * dt * 0.30 / tideGrip();
     player.x = clamp(player.x, -2.35, 2.35);
     if (offroad && speedRatio > 0.25 && rng() < 0.5) {
       state.particles.push({
@@ -240,7 +279,7 @@ function updatePlayer(dt) {
   if (wantDrift) {
     if (!state.drifting) audio.drift();
     state.drifting = true;
-    state.driftCharge = clamp(state.driftCharge + dt / 1.35, 0, 1);
+    state.driftCharge = clamp(state.driftCharge + dt / (state.shortcutOpen ? 0.95 : 1.35), 0, 1); // slick high tide charges faster
     for (const side of [-1, 1]) {
       state.particles.push({
         x: VIEW.width / 2 + side * 92, y: VIEW.height - 46,
@@ -282,7 +321,9 @@ function updateAI(racer, dt) {
     const gap = racer.z - player.z;
     const rubberBand = clamp(1 - gap / 26000, 0.94, 1.055);
     const curveSlow = 1 - Math.min(0.26, Math.abs(seg.curve) * 0.030) / racer.def.skill;
-    let target = MAX_SPEED * racer.def.skill * difficulty.aiScale * rubberBand * curveSlow;
+    let target = MAX_SPEED * racer.def.skill * difficulty.aiScale * rubberBand * curveSlow
+      * (state.shortcutOpen && racer.x < -0.72 ? 1.10 : state.tideState === "low" && Math.abs(racer.x) > 0.82 ? 0.78 : 1)
+      * (0.97 + tideGrip() * 0.03);
     if (Math.abs(racer.x) > 1) target = Math.min(target, MAX_SPEED * 0.42);
     if (racer.boost > 0) { target = MAX_SPEED * 1.3; racer.boost -= dt; }
     if (racer.finished) target = MAX_SPEED * 0.55;
@@ -307,7 +348,8 @@ function updateAI(racer, dt) {
         if (other.speed < racer.speed * 0.82) racer.speed *= 0.985;
       }
     }
-    targetX = clamp(targetX, -0.92, 0.92);
+    if (state.shortcutOpen && racer.number % 3 === 0) targetX = -0.88; // some rivals ride the channel
+    targetX = clamp(targetX, state.tideState === "low" ? -0.72 : -0.92, state.tideState === "low" ? 0.72 : 0.92);
     const before = racer.x;
     racer.x += clamp(targetX - racer.x, -dt * 1.5, dt * 1.5);
     racer.steerVisual = clamp((racer.x - before) / Math.max(dt, 0.001), -1, 1);
@@ -332,7 +374,7 @@ function advanceRacer(racer, dt, isPlayer) {
       if (state.bestLap == null || lapTime < state.bestLap) state.bestLap = lapTime;
       if (newLap > TOTAL_LAPS) finishPlayer();
       else if (newLap === TOTAL_LAPS) { showBanner("FINAL LAP!", `Lap time ${lapTime.toFixed(2)}s`, 2); audio.lap(); }
-      else { showBanner(`LAP ${newLap}`, `Lap time ${lapTime.toFixed(2)}s`, 1.8); audio.lap(); }
+      else { showBanner(`LAP ${newLap} — TIDE RISING`, `Lap time ${lapTime.toFixed(2)}s · grip falling`, 1.8); audio.lap(); }
     } else if (newLap > TOTAL_LAPS) {
       racer.finished = true;
       racer.finishTime = state.raceTime;
@@ -450,6 +492,7 @@ function update(dt) {
   if (state.screen !== "racing") return;
 
   state.raceTime += dt;
+  updateTide(dt);
   updatePlayer(dt);
   for (const racer of state.racers) if (!racer.isPlayer) updateAI(racer, dt);
   updateCollisions(dt);
@@ -467,9 +510,14 @@ window.addEventListener("keydown", (event) => {
   audio.ensure();
   if (key === "m") { state.muted = audio.toggleMute(); return; }
   if (state.screen === "menu") {
-    if (key === "1" || key === "2" || key === "3") selectTrack(Number(key) - 1);
-    if (key === "arrowleft" || key === "a") selectTrack((state.selectedTrack + 2) % 3);
-    if (key === "arrowright" || key === "d") selectTrack((state.selectedTrack + 1) % 3);
+    if (/^[1-9]$/.test(key)) selectTrack(Number(key) - 1);
+    if (key === "0") selectTrack(9);
+    if (key === "-") selectTrack(10);
+    if (key === "=") selectTrack(11);
+    if (key === "arrowleft" || key === "a") selectTrack((state.selectedTrack + 11) % 12);
+    if (key === "arrowright" || key === "d") selectTrack((state.selectedTrack + 1) % 12);
+    if (key === "arrowup" || key === "w") selectTrack((state.selectedTrack + 8) % 12);
+    if (key === "arrowdown" || key === "s") selectTrack((state.selectedTrack + 4) % 12);
     if (key === "enter" || key === " ") startRace();
     return;
   }
@@ -539,7 +587,7 @@ function stageShot(kind) {
     return;
   }
   // Distinct scenes per shot: sunset drift (play) vs neon final lap (item).
-  state.selectedTrack = kind === "item" ? 2 : kind === "play" ? 1 : 0;
+  state.selectedTrack = kind === "item" ? 11 : kind === "play" ? 6 : 3; // storm / dusk / storm menu backdrop
   startRace();
   state.screen = "racing";
   const player = state.racers[0];
@@ -569,7 +617,8 @@ function stageShot(kind) {
       state.driftCharge = 0.72;
       state.speedLines = 0.8;
       state.steerVisual = -0.7;
-      showBanner("LAP 2", "Drift turbo charged!", 9);
+      state.tideLevel = 0.86; state.tideState = "high"; state.shortcutOpen = true;
+      showBanner("HIGH TIDE — DRIFT TURBO!", "Tide channel open on the left!", 9);
     } else {
       // Final lap at Neon Night Harbor, staged just before a row of item
       // boxes so the ? boxes, pearls and shield all read in one frame.
@@ -599,7 +648,8 @@ function stageShot(kind) {
         z: bubbleZ, x: -0.5, owner: state.racers[2], age: 2, life: 20,
         segmentIndex: segmentAt(state.track.segments, bubbleZ).index,
       });
-      showBanner("FINAL LAP — ITEM BOXES!", "Shell Shield ready — Space to raise it", 9);
+      state.tideLevel = 0.92; state.tideState = "high"; state.shortcutOpen = true;
+      showBanner("FINAL LAP — STORM SURGE!", "Item boxes ahead · shield up · channel open!", 9);
     }
     const offsets = kind === "item"
       ? [0, 3400, 2100, -900, 4600, -1900, -3000, -4200]
@@ -614,6 +664,15 @@ function stageShot(kind) {
       racer.pearls = 6 + i;
     });
     state.bannerTimer = 9;
+    for (let i = 0; i < 70; i++) {
+      const side = i % 2 ? 1 : -1;
+      state.particles.push({
+        x: 640 + side * (60 + rng() * 190), y: 600 + rng() * 55,
+        vx: side * (80 + rng() * 260), vy: -40 - rng() * 190,
+        life: 0.4 + rng() * 0.6, size: 2 + rng() * 5,
+        color: ["#ff8a2a", "#ffd23f", "#7fe7ff", "rgba(255,255,255,0.85)"][i % 4],
+      });
+    }
     updateStandings();
     assignKartsToSegments();
     return;

@@ -1,4 +1,5 @@
-// Canvas rendering for Neon Tide Kart: pseudo-3D road, vector karts and scenery,
+// Canvas rendering: pseudo-3D road, 12 circuits, tide water, storm rain,
+// vector karts/scenery, HUD with tide gauge, menu, countdown and podium.
 // HUD, menu, countdown and podium. Every pixel is drawn from code — no assets.
 import {
   VIEW, SEGMENT_LENGTH, ROAD_WIDTH, DRAW_DISTANCE, CAMERA_HEIGHT, CAMERA_DEPTH,
@@ -64,11 +65,11 @@ function drawBackdrop(ctx, trackDef, skyOffset) {
   ctx.fillStyle = trackDef.sun;
   ctx.beginPath(); ctx.arc(sunX, 118, 42, 0, Math.PI * 2); ctx.fill();
   // Clouds (or stars on the night harbor).
-  ctx.fillStyle = trackDef.id === "neon" ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.85)";
+  ctx.fillStyle = (trackDef.baseId === "neon" || trackDef.weather === "Storm") ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.85)";
   for (let i = 0; i < 26; i++) {
     const cx = ((i * 173 - skyOffset * (0.2 + (i % 3) * 0.12)) % (W + 220) + W + 220) % (W + 220) - 110;
     const cy = 36 + (i * 47) % 170;
-    if (trackDef.id === "neon") {
+    if ((trackDef.baseId === "neon" || trackDef.weather === "Storm")) {
       ctx.fillRect(cx, cy, 3, 3);
     } else {
       ctx.beginPath();
@@ -96,7 +97,14 @@ function drawBackdrop(ctx, trackDef, skyOffset) {
     ctx.closePath();
     ctx.fill();
   }
-  if (trackDef.id === "coral") drawLighthouse(ctx, 150 - (skyOffset % 900) * 0.1);
+  if (trackDef.baseId === "coral") drawLighthouse(ctx, 150 - (skyOffset % 900) * 0.1);
+  if (trackDef.weather === "Storm") {
+    ctx.strokeStyle = "rgba(190,225,255,0.55)"; ctx.lineWidth = 2;
+    for (let i = 0; i < 110; i++) {
+      const rx = (i * 97 + skyOffset * 3) % W, ry = (i * 61) % (H * 0.75);
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 9, ry + 26); ctx.stroke();
+    }
+  }
 }
 
 function drawLighthouse(ctx, x) {
@@ -428,6 +436,7 @@ export function drawRace(ctx, state) {
     }
   }
 
+  drawTideWater(ctx, state);
   drawParticles(ctx, state);
   // The player's kart, anchored low-centre with steering lean and drift smoke.
   const speedRatio = player.speed / MAX_SPEED;
@@ -495,6 +504,32 @@ function drawSpeedLines(ctx, state) {
   }
 }
 
+function drawTideWater(ctx, state) {
+  const level = state.tideLevel ?? 0.35;
+  const waterY = H - 20 - level * 250;
+  for (const side of [0, 1]) {
+    const x0 = side ? W * 0.82 : 0, x1 = side ? W : W * 0.18;
+    const g = ctx.createLinearGradient(0, waterY, 0, H);
+    g.addColorStop(0, "rgba(63,199,255,0.55)"); g.addColorStop(1, "rgba(10,80,140,0.75)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x0, H);
+    for (let x = x0; x <= x1; x += 18) ctx.lineTo(x, waterY + Math.sin(x * 0.05 + state.time * 5) * 5);
+    ctx.lineTo(x1, H); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 18) {
+      const y = waterY + Math.sin(x * 0.05 + state.time * 5) * 5;
+      x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  if (state.shortcutOpen) {
+    panel(ctx, 22, 300, 196, 58, "rgba(6,70,110,0.78)");
+    text(ctx, "≪ TIDE CHANNEL", 120, 322, 19, "#7fe7ff", "center");
+    text(ctx, "OPEN · +speed", 120, 345, 15, "#ffffff", "center");
+  }
+}
+
 // ---------------------------------------------------------------- HUD
 function drawHud(ctx, state) {
   const player = state.racers[0];
@@ -507,6 +542,13 @@ function drawHud(ctx, state) {
   panel(ctx, W / 2 - 150, 20, 300, 66);
   text(ctx, formatTime(state.raceTime), W / 2, 46, 32, "#ffffff", "center");
   text(ctx, `BEST ${formatTime(state.bestLap)}`, W / 2, 72, 16, "#9fd8ff", "center");
+  panel(ctx, W / 2 - 150, 92, 300, 40, "rgba(6,50,84,0.72)");
+  const tideLabel = state.shortcutOpen ? "HIGH TIDE · CHANNEL OPEN"
+    : state.tideState === "low" ? "LOW TIDE · SANDBARS" : `TIDE ${String(state.tideState || "rising").toUpperCase()}`;
+  text(ctx, tideLabel, W / 2 - 138, 106, 14, "#7fe7ff");
+  ctx.fillStyle = "rgba(255,255,255,0.22)"; roundRect(ctx, W / 2 - 138, 118, 276, 9, 5); ctx.fill();
+  ctx.fillStyle = state.shortcutOpen ? "#3fc7ff" : "#7fe7ff";
+  roundRect(ctx, W / 2 - 138, 118, 276 * clamp(state.tideLevel ?? 0.35, 0, 1), 9, 5); ctx.fill();
   // Speed + item, top-right.
   panel(ctx, W - 252, 20, 230, 104);
   const kmh = Math.round((player.speed / MAX_SPEED) * 148);
@@ -623,20 +665,22 @@ export function drawMenu(ctx, state) {
     ctx.fillRect(W / 2 - 3 - t * 8, y, 6 + t * 16, 8 + t * 30);
   }
   // Title block.
-  text(ctx, "NEON TIDE", W / 2, 72, 78, "#ffffff", "center");
-  text(ctx, "K A R T", W / 2, 134, 60, "#ffd23f", "center");
-  text(ctx, "8 karts · 3 laps · items, drifts & pearls · first across the line wins",
-    W / 2, 182, 22, "#eaf7ff", "center");
+  panel(ctx, W / 2 - 520, 14, 1040, 160, "rgba(8,24,38,0.45)");
+  text(ctx, "NEON TIDE KART", W / 2, 54, 64, "#ffffff", "center");
+  text(ctx, "12 tide-shifting circuits · 8 karts · items, drifts, pearls & storm surges",
+    W / 2, 102, 23, "#ffd23f", "center");
+  text(ctx, "The tide floods a shortcut every lap — ride it or lose the cup!",
+    W / 2, 132, 19, "#eaf7ff", "center");
   // Checkered start line across the road, item boxes and a pearl line flanking it.
   for (let r = 0; r < 2; r++) for (let c = 0; c < 14; c++) {
     ctx.fillStyle = (r + c) % 2 ? "#111418" : "#ffffff";
-    ctx.fillRect(W / 2 - 196 + c * 28, 522 + r * 11, 28, 11);
+    ctx.fillRect(W / 2 - 196 + c * 28, 356 + r * 11, 28, 11);
   }
-  drawPickup(ctx, { kind: "item" }, W / 2 - 338, 512, 74, state.time);
-  drawPickup(ctx, { kind: "item" }, W / 2 + 338, 512, 74, state.time + 1.3);
+  drawPickup(ctx, { kind: "item" }, W / 2 - 338, 350, 64, state.time);
+  drawPickup(ctx, { kind: "item" }, W / 2 + 338, 350, 64, state.time + 1.3);
   for (let i = 0; i < 4; i++) {
-    drawPickup(ctx, { kind: "pearl" }, W / 2 - 360 + i * 34, 540 - i * 6, 34, state.time + i);
-    drawPickup(ctx, { kind: "pearl" }, W / 2 + 360 - i * 34, 540 - i * 6, 34, state.time + i + 2);
+    drawPickup(ctx, { kind: "pearl" }, W / 2 - 360 + i * 34, 374 - i * 6, 34, state.time + i);
+    drawPickup(ctx, { kind: "pearl" }, W / 2 + 360 - i * 34, 374 - i * 6, 34, state.time + i + 2);
   }
   // The grid: all eight racers two abreast, front pair largest (perspective),
   // drawn back-to-front so no kart hides another.
@@ -645,36 +689,31 @@ export function drawMenu(ctx, state) {
     const row = Math.floor(slot / 2); // 0 = back row, 3 = front row
     const col = slot % 2;
     const cx = W / 2 + (col === 0 ? -1 : 1) * (70 + row * 38);
-    const cy = 438 + row * 32;
-    drawKart(ctx, cx, cy, 78 + row * 16, state.racers[racerIndex], { name: row === 3 });
+    const cy = 238 + row * 34;
+    drawKart(ctx, cx, cy, 72 + row * 15, state.racers[racerIndex], { name: row === 3 });
   });
-  // Track cards.
+  // 12 track cards: 3 coasts x forward / reverse / dusk / storm.
   state.uiRects = [];
   TRACKS.forEach((track, i) => {
-    const x = 66 + i * 398, y = 552, w = 366, h = 88;
+    const x = 42 + (i % 4) * 304, y = 392 + Math.floor(i / 4) * 66, w = 292, h = 58;
     const selected = i === state.selectedTrack;
-    panel(ctx, x, y, w, h, selected ? "rgba(255,210,63,0.94)" : "rgba(8,24,38,0.78)");
+    panel(ctx, x, y, w, h, selected ? "rgba(255,210,63,0.96)" : "rgba(8,24,38,0.80)");
     const ink = selected ? "#173f5f" : "#ffffff";
     const sub = selected ? "#33546e" : "#cfe8ff";
-    text(ctx, `${i + 1}. ${track.name}`, x + 20, y + 26, 24, ink);
-    text(ctx, track.tagline, x + 20, y + 54, 15, sub);
-    // Mini palette strip.
-    [track.skyTop, track.grassA, track.roadA, track.rumbleB].forEach((c, k) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(x + 20 + k * 44, y + 68, 38, 11);
-    });
+    text(ctx, `${i + 1}. ${track.name.replace(" Circuit", "").replace(" Dash", "").replace(" Harbor", "")}`, x + 14, y + 19, 17, ink);
+    text(ctx, track.tagline, x + 14, y + 41, 12, sub);
     state.uiRects.push({ id: `track-${i}`, x, y, w, h });
   });
   // Difficulty pills + start button.
   DIFFICULTIES.forEach((diff, i) => {
-    const x = 66 + i * 196, y = 652, w = 180, h = 50;
+    const x = 42 + i * 196, y = 600, w = 180, h = 50;
     const selected = i === state.selectedDifficulty;
     panel(ctx, x, y, w, h, selected ? "rgba(63,125,255,0.95)" : "rgba(8,24,38,0.78)");
     text(ctx, diff.label, x + w / 2, y + 18, 20, "#ffffff", "center");
     text(ctx, diff.blurb, x + w / 2, y + 39, 12, "#dbeeff", "center");
     state.uiRects.push({ id: `diff-${i}`, x, y, w, h });
   });
-  const sx = 716, sy = 648, sw = 498, sh = 58;
+  const sx = 640, sy = 596, sw = 598, sh = 58;
   const pulse = 0.92 + Math.sin(state.time * 5) * 0.08;
   roundRect(ctx, sx, sy, sw, sh, 16);
   ctx.fillStyle = `rgba(230,59,78,${pulse})`;
@@ -682,8 +721,8 @@ export function drawMenu(ctx, state) {
   ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
   text(ctx, "▶  START RACE  (Enter)", sx + sw / 2, sy + sh / 2 + 1, 30, "#ffffff", "center");
   state.uiRects.push({ id: "start", x: sx, y: sy, w: sw, h: sh });
-  text(ctx, "←→ steer · ↑ accelerate · ↓ brake · Shift drift · Space item · mouse works too",
-    W / 2, 216, 18, "#eaf7ff", "center");
+  text(ctx, "←→↑↓ pick circuit · Enter race · Shift drift · Space item · mouse works too",
+    W / 2, 160, 17, "#eaf7ff", "center");
 }
 
 export function drawResults(ctx, state) {
@@ -712,7 +751,7 @@ export function drawResults(ctx, state) {
   }
   // Confetti.
   const colors = ["#ffd23f", "#ff5d73", "#7fe7ff", "#7dff9a", "#ff8ae2"];
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 240; i++) {
     const cx = (i * 149 + Math.sin(state.time * 2 + i) * 18) % W;
     const cy = ((i * 83 + state.time * (40 + (i % 5) * 14)) % (H * 0.72));
     ctx.save();
@@ -721,6 +760,15 @@ export function drawResults(ctx, state) {
     ctx.fillStyle = colors[i % colors.length];
     ctx.fillRect(-5, -3, 10, 6);
     ctx.restore();
+  }
+  for (let f = 0; f < 5; f++) {
+    const fx = 150 + f * 245, fy = 205 + (f % 2) * 55;
+    ctx.strokeStyle = colors[f % colors.length]; ctx.lineWidth = 3;
+    for (let s = 0; s < 12; s++) {
+      const a = (s / 12) * Math.PI * 2 + state.time;
+      ctx.beginPath(); ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + Math.cos(a) * 36, fy + Math.sin(a) * 36); ctx.stroke();
+    }
   }
   // Full standings table.
   panel(ctx, W - 340, 160, 304, 40 + state.standings.length * 34);
