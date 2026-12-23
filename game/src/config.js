@@ -1,4 +1,4 @@
-// NEON TIDE UFO — 16 alien pilots (10 pilot styles x 5 skin colours) in
+// NEON TIDE UFO — 10 alien pilots (10 pilot styles x 5 skin colours) in
 // UFOs of 10 hull styles x 5 hull colours, 25 scenes x2 = 50 layouts on
 // 3 surfaces (asphalt / neon light-track / metal deck), 8 items, drift-charge
 // laser + hover, slipstream, perfect-start boost, cup medals, ghost time
@@ -15,10 +15,10 @@ export const CAMERA_DEPTH = 0.84;
 export const PLAYER_Z = CAMERA_HEIGHT * CAMERA_DEPTH;
 export const MAX_SPEED = SEGMENT_LENGTH * 62;
 export const TOTAL_LAPS = 3;
-export const RACER_COUNT = 16;
+export const RACER_COUNT = 10;
 
 // UFO garage: 10 hull styles x 5 hull colours; 10 pilot styles x 5 skin
-// colours. Every racer below picks one of each, so the 16-ship grid shows
+// colours. Every racer below picks one of each, so the 10-ship grid shows
 // all 10 hulls, all 5 hull colours, all 10 pilots and all 5 skins.
 export const UFO_STYLES = ["Classic Saucer", "Ring Ship", "Triangle Dart",
   "Cigar Cruiser", "Dome Pod", "Crescent Wing", "Crystal Shard",
@@ -41,7 +41,7 @@ export const PILOT_COLORS = [
   { name: "Cosmic Violet", skin: "#c99aff" },
 ];
 
-// 16 alien pilots: hull style (0-9) x hull colour (0-4), pilot style (0-9)
+// 10 alien pilots on track (first 10 seeds cover all styles/colours): hull style (0-9) x hull colour (0-4), pilot style (0-9)
 // x skin colour (0-4), stats (spd/acc/hnd/wgt 1-5) and a named ability.
 const RACER_SEED = [
   ["ZORP", 0, 0, 0, 0, 1.000, [4, 4, 4, 3], "Tide Rider"],
@@ -61,7 +61,7 @@ const RACER_SEED = [
   ["GLACIER", 8, 2, 6, 2, 0.914, [4, 3, 5, 3], "Freeze Ray"],
   ["VOID", 9, 3, 9, 4, 0.908, [5, 3, 4, 4], "Event Horizon"],
 ];
-export const RACERS = RACER_SEED.map(([name, shape, hull, pilot, skin, skill, stats, ability]) => ({
+export const RACERS = RACER_SEED.slice(0, RACER_COUNT).map(([name, shape, hull, pilot, skin, skill, stats, ability]) => ({
   name, driver: name.charAt(0) + name.slice(1).toLowerCase(),
   body: UFO_COLORS[hull].body, trim: UFO_COLORS[hull].trim,
   skin: PILOT_COLORS[skin].skin, shape, hull, pilot, skinTone: skin,
@@ -84,7 +84,7 @@ export const ITEMS = {
 export const ITEM_KEYS = Object.keys(ITEMS);
 
 export const MODES = [
-  { id: "gp",    label: "GRAND PRIX", blurb: "16 UFOs · 3 laps" },
+  { id: "gp",    label: "GRAND PRIX", blurb: "10 UFOs · 3 laps" },
   { id: "cup",   label: "CUP · MEDALS", blurb: "4 races · points · gold" },
   { id: "ghost", label: "GHOST TT", blurb: "Race your best lap" },
   { id: "versus",label: "2P SPLIT", blurb: "P1 WASD · P2 arrows" },

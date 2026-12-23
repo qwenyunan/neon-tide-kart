@@ -998,7 +998,7 @@ export function drawKart(ctx, cx, cy, width, racer, opts = {}) {
   ctx.fillStyle = "#ffffff";
   ctx.beginPath(); ctx.arc(w * 0.30, -h * 0.30, w * 0.095, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = shade(def.body, -60); ctx.lineWidth = Math.max(1.2, w * 0.014); ctx.stroke();
-  text(ctx, String(racer.number), w * 0.30, -h * 0.30, Math.max(8, w * 0.13), "#173f5f", "center");
+  text(ctx, String(opts.badge ?? racer.number), w * 0.30, -h * 0.30, Math.max(8, w * 0.13), "#173f5f", "center");
   // ---- Alien pilot: 10 styles x 5 skin colours, shaded 3D head. ----
   const headY = -h * 0.86;
   const headR = w * 0.17 * [1, 1.02, 1.08, 0.94, 1, 0.96, 1, 1.04, 1, 1][pilotStyle];
@@ -1434,7 +1434,7 @@ export function drawRace(ctx, state, cameraIdx = 0) {
     for (const kart of seg.karts) {
       if (kart === player || kart.hidden) continue;
       const sx = seg.p1.screen.x + (scale * kart.x * ROAD_WIDTH * W) / 2;
-      const kartW = (scale * 340 * W) / 2;
+      const kartW = (scale * 440 * W) / 2;
       if (kartW < 4) continue;
       drawClipped(ctx, seg, () => drawKart(ctx, sx, seg.p1.screen.y, kartW, kart, {
         bounce: Math.sin(state.time * 22 + kart.number) * kartW * 0.012,
@@ -1463,7 +1463,7 @@ export function drawRace(ctx, state, cameraIdx = 0) {
   drawParticles(ctx, state);
   // The player's kart, anchored low-centre with steering lean and drift smoke.
   const speedRatio = player.speed / MAX_SPEED;
-  const playerW = 202;
+  const playerW = 268;
   const playerX = W / 2 + player.steerVisual * 26;
   const playerYScreen = H - 52 + Math.sin(state.time * 24) * (1 + speedRatio * 2.4);
   drawKart(ctx, playerX, playerYScreen, playerW, player, {
@@ -1682,29 +1682,8 @@ function drawHud(ctx, state, cameraIdx = 0) {
     text(ctx, "⚡", 52 + i * 30, H - 42, 13, "#ffffff", "center");
   }
   text(ctx, "F laser · G hover", 92, H - 42, 13, "#ffd9ec");
-  // Live standings, right side.
-  const rowH = state.standings.length > 8 ? 21 : 27;
-  panel(ctx, W - 252, 140, 230, 34 + state.standings.length * rowH);
-  text(ctx, state.mode === "cup" ? `CUP RACE ${state.cupRace + 1}/4` : "STANDINGS", W - 232, 160, 16, "#9fd8ff");
-  state.standings.forEach((racer, i) => {
-    const y = 184 + i * rowH;
-    if (racer === player) {
-      ctx.fillStyle = "rgba(255,210,63,0.28)";
-      roundRect(ctx, W - 244, y - rowH / 2 + 1, 214, rowH - 2, 7); ctx.fill();
-      ctx.fillStyle = "#ffd23f"; ctx.fillRect(W - 244, y - rowH / 2 + 1, 4, rowH - 2);
-    } else if (i % 2) {
-      ctx.fillStyle = "rgba(255,255,255,0.05)";
-      roundRect(ctx, W - 244, y - rowH / 2 + 1, 214, rowH - 2, 7); ctx.fill();
-    }
-    glowDot(ctx, W - 224, y, 7, racer.def.body);
-    text(ctx, `${i + 1}. ${racer.def.name}`, W - 206, y, rowH > 24 ? 17 : 14,
-      racer === player ? "#ffd23f" : "#ffffff");
-    const gap = racer.finished ? formatTime(racer.finishTime)
-      : i === 0 ? "LEADER" : `+${Math.max(0, (state.standings[0].z - racer.z) / MAX_SPEED).toFixed(1)}s`;
-    text(ctx, gap, W - 36, y, 14, "#cfe8ff", "right");
-  });
+  // Slim HUD: no standings wall / minimap — race fills the frame.
   drawWeather(ctx, state);
-  drawMinimap(ctx, state, player);
   drawProgressBar(ctx, state);
   if (state.muted) text(ctx, "MUTED (M)", W - 36, H - 44, 15, "#ffffff", "right");
 }
@@ -1978,85 +1957,59 @@ export function drawMenu(ctx, state) {
       strip(0.000, 0.007, shade(base, sun ? 58 : 30));
     }
   }
-  // Title block: name + mechanism hook + number string.
-  panel(ctx, W / 2 - 560, 10, 1120, 118, "rgba(8,16,38,0.55)");
-  text(ctx, "NEON TIDE UFO", W / 2 + 3, 45, 56, "rgba(255,63,164,0.75)", "center");
-  text(ctx, "NEON TIDE UFO", W / 2 - 3, 39, 56, "rgba(127,231,255,0.75)", "center");
-  text(ctx, "NEON TIDE UFO", W / 2, 42, 56, "#ffffff", "center");
-  text(ctx, "16 pilots · 10 UFO styles ×5 colours · 10 pilots ×5 skins · 50 layouts · 8 items · 4 modes",
-    W / 2, 82, 22, "#ffd23f", "center");
-  text(ctx, "Drift-charge laser + hover · slipstream · perfect start · cup medals · ghost TT · 2P split",
-    W / 2, 108, 18, "#eaf7ff", "center");
-  // All 16 alien UFOs in formation, selected pilot front and centre.
-  const order = state.racers.map((r, i) => i);
-  order.forEach((racerIndex, slot) => {
-    const row = Math.floor(slot / 8), col = slot % 8;
-    const cx = W / 2 + (col - 3.5) * (122 + row * 24);
-    const cy = 202 + row * 62;
-    drawKart(ctx, cx, cy, 86 + row * 20, state.racers[racerIndex],
-      { time: state.time, boost: slot % 5 === 0 });
-  });
-  // Selected pilot card + arrows.
+  // HERO MENU (screenshot-first): huge title, one giant UFO close-up,
+  // 9 rivals large behind it, ONE big track card. No dense grids/small text.
+  panel(ctx, W / 2 - 560, 8, 1120, 132, "rgba(8,16,38,0.55)");
+  text(ctx, "NEON TIDE UFO", W / 2 + 4, 62, 84, "rgba(255,63,164,0.75)", "center");
+  text(ctx, "NEON TIDE UFO", W / 2 - 4, 54, 84, "rgba(127,231,255,0.75)", "center");
+  text(ctx, "NEON TIDE UFO", W / 2, 58, 84, "#ffffff", "center");
+  text(ctx, "DRIFT-CHARGE LASER DUELS · 10 PILOTS · 50 LAYOUTS · 8 ITEMS",
+    W / 2, 116, 26, "#ffd23f", "center");
   state.uiRects = [];
-  const pilot = state.racers[0].def;
-  panel(ctx, W / 2 - 330, 312, 660, 62, "rgba(8,16,38,0.78)");
-  text(ctx, `◀  ${pilot.name} · ${pilot.ability} · SPD${pilot.stats[0]} ACC${pilot.stats[1]} HND${pilot.stats[2]} WGT${pilot.stats[3]}  ▶`,
-    W / 2, 328, 20, "#ffd23f", "center");
-  text(ctx, `${pilot.ufoStyle} · ${pilot.hullColor} hull · ${pilot.pilotStyle} · ${pilot.skinColor}`,
-    W / 2, 342, 12, "#9fd8ff", "center");
-  text(ctx, "[ ] alien · G/C/T/V mode · E weather · arrows layout", W / 2, 354, 11, "#cfe8ff", "center");
-  const season = state.season || {};
-  text(ctx, `SEASON ${season.points || 0} pts · ${season.wins || 0} wins · ${season.podiums || 0} podiums · ${season.unlocked || 25}/50 unlocked · ${state.weather === "storm" ? "⛈ THUNDERSTORM" : state.weather === "snow" ? "❄ SNOW" : "☀ SUNNY"} · AI learns you`,
-    W / 2, 366, 11, "#ffd23f", "center");
-  state.uiRects.push({ id: "racer-prev", x: W / 2 - 330, y: 318, w: 70, h: 52 });
-  state.uiRects.push({ id: "racer-next", x: W / 2 + 260, y: 318, w: 70, h: 52 });
-  // 50 layout cards: 25 scenes, forward + reverse, 10 x 5 mini grid.
-  TRACKS.forEach((track, i) => {
-    const x = 30 + (i % 10) * 124, y = 378 + Math.floor(i / 10) * 40, w = 118, h = 36;
-    const selected = i === state.selectedTrack;
-    panel(ctx, x, y, w, h, selected ? "rgba(255,210,63,0.97)" : "rgba(8,16,38,0.82)");
-    const ink = selected ? "#173f5f" : "#ffffff";
-    let short = track.name.replace(" Reverse", " R").replace(" Circuit", "").replace(" Loop", "")
-      .replace("White House", "White Hse").replace("Eiffel Tower GP", "Eiffel GP")
-      .replace("Coral Tide Coast", "Tide Coast").replace("Mothership Deck", "Mothership")
-      .replace("Great Wall Ridge", "Great Wall").replace("Liberty Harbor", "Liberty")
-      .replace("Aurora Icefield", "Aurora").replace("Shibuya Neon GP", "Shibuya GP")
-      .replace("Sydney Opera Bay", "Sydney Bay").replace("Rome Colosseum", "Rome")
-      .replace("London Clocktower", "London").replace("Table Mountain", "Table Mt")
-      .replace("Iceland Volcano", "Iceland").replace("Amazon Canopy", "Amazon")
-      .replace("Orbital Station", "Orbital").replace("Grand Canyon", "Grand Cyn")
-      .replace("Mars Canyon Run", "Mars Canyon").replace("Nebula Ringway", "Nebula")
-      .replace("Pyramid Sands", "Pyramids").replace("Mt. Fuji Sakura", "Mt. Fuji");
-    if (short.length > 15) short = short.slice(0, 14) + "…";
-    text(ctx, `${i + 1}. ${short}`, x + 7, y + 12, 11, ink);
-    const locked = i % 2 === 1 && (state.season.points || 0) < i * 2;
-    text(ctx, locked ? `🔒 ${i * 2} season pts` : `${track.surface}${track.reverse ? " · rev" : ""}`,
-      x + 7, y + 27, 10, locked ? "#ffb3b3" : selected ? "#33546e" : "#9fd8ff");
-    state.uiRects.push({ id: `track-${i}`, x, y, w, h });
+  // Rivals: two large arcs flanking the hero (all 9, big and readable).
+  const rivals = state.racers.slice(1);
+  rivals.forEach((racer, i) => {
+    const side = i < 5 ? -1 : 1, k = i < 5 ? i : i - 5;
+    const cx = W / 2 + side * (300 + (k % 3) * 150);
+    const cy = 238 + Math.floor(k / 3) * 118 + (k % 3) * 18;
+    drawKart(ctx, cx, cy, 150, racer, { time: state.time, boost: i % 4 === 0 });
   });
+  // Hero UFO close-up: selected pilot, centre stage.
+  drawKart(ctx, W / 2, 362, 320, state.racers[0], { time: state.time, boost: true });
+  const pilot = state.racers[0].def;
+  panel(ctx, W / 2 - 330, 452, 660, 58, "rgba(8,16,38,0.82)");
+  text(ctx, `◀  ${pilot.name} · ${pilot.ability}  ▶`, W / 2, 474, 30, "#ffd23f", "center");
+  text(ctx, `${pilot.ufoStyle} · ${pilot.hullColor} · ${pilot.pilotStyle}`, W / 2, 498, 17, "#9fd8ff", "center");
+  state.uiRects.push({ id: "racer-prev", x: W / 2 - 330, y: 452, w: 90, h: 58 });
+  state.uiRects.push({ id: "racer-next", x: W / 2 + 240, y: 452, w: 90, h: 58 });
+  // One big track card (arrows / click sides cycle all 50 layouts).
+  panel(ctx, 30, 452, 300, 58, "rgba(8,16,38,0.82)");
+  text(ctx, `◀ ${state.selectedTrack + 1}/50 ▶`, 180, 472, 20, "#7fe7ff", "center");
+  text(ctx, def.name, 180, 498, 19, "#ffffff", "center");
+  state.uiRects.push({ id: `track-${(state.selectedTrack + TRACKS.length - 1) % TRACKS.length}`, x: 30, y: 452, w: 70, h: 58 });
+  state.uiRects.push({ id: `track-${(state.selectedTrack + 1) % TRACKS.length}`, x: 260, y: 452, w: 70, h: 58 });
+  panel(ctx, W - 330, 452, 300, 58, "rgba(8,16,38,0.82)");
+  text(ctx, state.weather === "storm" ? "⛈ STORM (E)" : state.weather === "snow" ? "❄ SNOW (E)" : "☀ SUNNY (E)",
+    W - 180, 474, 22, "#ffffff", "center");
+  text(ctx, `${def.surface.toUpperCase()} · 3 LAPS · FINISH 1ST`, W - 180, 498, 16, "#9fd8ff", "center");
+  state.uiRects.push({ id: "weather", x: W - 330, y: 452, w: 300, h: 58 });
   // Mode pills + difficulty + start.
   MODES.forEach((mode, i) => {
-    const x = 30 + i * 162, y = 586, w = 154, h = 52;
+    const x = 30 + i * 162, y = 528, w = 154, h = 64;
     const selected = mode.id === state.mode;
     panel(ctx, x, y, w, h, selected ? "rgba(255,63,164,0.95)" : "rgba(8,16,38,0.82)");
-    text(ctx, mode.label, x + w / 2, y + 18, 15, "#ffffff", "center");
-    text(ctx, mode.blurb, x + w / 2, y + 39, 11, "#ffe3f1", "center");
+    text(ctx, mode.label, x + w / 2, y + 22, 18, "#ffffff", "center");
+    text(ctx, mode.blurb, x + w / 2, y + 47, 13, "#ffe3f1", "center");
     state.uiRects.push({ id: `mode-${mode.id}`, x, y, w, h });
   });
   DIFFICULTIES.forEach((diff, i) => {
-    const x = 30 + i * 140, y = 646, w = 132, h = 44;
+    const x = 30 + i * 140, y = 604, w = 132, h = 56;
     const selected = i === state.selectedDifficulty;
     panel(ctx, x, y, w, h, selected ? "rgba(63,125,255,0.95)" : "rgba(8,16,38,0.82)");
-    text(ctx, diff.label, x + w / 2, y + 22, 17, "#ffffff", "center");
+    text(ctx, diff.label, x + w / 2, y + 28, 20, "#ffffff", "center");
     state.uiRects.push({ id: `diff-${i}`, x, y, w, h });
   });
-  // Weather button: click (or E) cycles sunny -> thunderstorm -> snow.
-  panel(ctx, 450, 646, 222, 44, state.weather === "snow" ? "rgba(120,190,240,0.95)"
-    : state.weather === "storm" ? "rgba(70,90,180,0.95)" : "rgba(8,16,38,0.82)");
-  text(ctx, state.weather === "snow" ? "❄ SNOW (E)" : state.weather === "storm" ? "⛈ STORM (E)" : "☀ SUNNY (E)",
-    561, 668, 17, "#ffffff", "center");
-  state.uiRects.push({ id: "weather", x: 450, y: 646, w: 222, h: 44 });
-  const sx = 692, sy = 586, sw = 558, sh = 104;
+  const sx = 692, sy = 528, sw = 558, sh = 132;
   const pulse = 0.92 + Math.sin(state.time * 5) * 0.08;
   roundRect(ctx, sx, sy, sw, sh, 16);
   ctx.fillStyle = `rgba(230,59,78,${pulse})`;
@@ -2067,9 +2020,9 @@ export function drawMenu(ctx, state) {
   startG.addColorStop(1, "rgba(190,24,52,0.95)");
   roundRect(ctx, sx + 3, sy + 3, sw - 6, sh - 6, 14);
   ctx.fillStyle = startG; ctx.fill();
-  text(ctx, `▶  START — ${def.name}`, sx + sw / 2, sy + 38, 26, "#ffffff", "center");
+  text(ctx, `▶  START — ${def.name}`, sx + sw / 2, sy + 50, 32, "#ffffff", "center");
   text(ctx, "Shift drift · F laser · G hover · Space item",
-    sx + sw / 2, sy + 74, 16, "#ffe3e8", "center");
+    sx + sw / 2, sy + 94, 19, "#ffe3e8", "center");
   state.uiRects.push({ id: "start", x: sx, y: sy, w: sw, h: sh });
 }
 
@@ -2116,7 +2069,7 @@ export function drawResults(ctx, state) {
     glowDot(ctx, cx, baseY - blockH + 34, 17, ["#ffd23f", "#e8ecf2", "#e09a5a"][place]);
     text(ctx, String(place + 1), cx, baseY - blockH / 2 + 16, 58, "#173f5f", "center");
     drawKart(ctx, cx, baseY - blockH - 6, place === 0 ? 190 : 155, racer,
-      { name: place !== 0, time: state.time, boost: place === 0 });
+      { name: place !== 0, time: state.time, boost: place === 0, badge: place + 1 });
   }
   // Confetti.
   const colors = ["#ffd23f", "#ff5d73", "#7fe7ff", "#7dff9a", "#ff8ae2"];
@@ -2140,11 +2093,11 @@ export function drawResults(ctx, state) {
     }
   }
   // Full 16-UFO standings (+ cup points when in cup mode).
-  const rowH = state.standings.length > 8 ? 24 : 34;
-  panel(ctx, W - 340, 150, 304, 40 + state.standings.length * rowH);
+  const rowH = 34;
+  panel(ctx, W - 340, 150, 304, 40 + Math.min(5, state.standings.length) * rowH);
   text(ctx, state.mode === "cup" ? `CUP POINTS · RACE ${state.cupRace + 1}/4` : "FINAL STANDINGS",
     W - 318, 174, 18, "#9fd8ff");
-  state.standings.forEach((racer, i) => {
+  state.standings.slice(0, 5).forEach((racer, i) => {
     const y = 202 + i * rowH;
     ctx.fillStyle = racer.def.body;
     ctx.beginPath(); ctx.arc(W - 312, y, 9, 0, Math.PI * 2); ctx.fill();

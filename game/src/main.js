@@ -1,4 +1,4 @@
-// NEON TIDE UFO — 16 alien pilots, 12 landmark circuits, 3 surfaces.
+// NEON TIDE UFO — 10 alien pilots, 12 landmark circuits, 3 surfaces.
 // Drift to charge: spend charge on a laser shot at the rival ahead or on a
 // hover boost. Slipstream behind rivals, nail the perfect start, race the
 // cup for medals, chase your ghost, or split-screen versus a friend.
@@ -19,7 +19,7 @@ const params = new URLSearchParams(location.search);
 const seed = Number(params.get("seed") || 1);
 const rng = makeRng(seed * 104729 + 17);
 
-const GRID_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 11, 12, 13, 14, 15]; // player 9th of 16
+const GRID_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9]; // player 9th of 10
 const store = {
   get(k) { try { return typeof localStorage !== "undefined" ? localStorage.getItem(k) : null; } catch { return null; } },
   set(k, v) { try { if (typeof localStorage !== "undefined") localStorage.setItem(k, v); } catch { /* offline/private */ } },
@@ -27,8 +27,8 @@ const store = {
 
 function makeRacers(selectedRacer = 0) {
   // Player flies the selected alien; P2/ghost flies the next; the other 14 fill the grid.
-  const order = [selectedRacer, (selectedRacer + 1) % 16,
-    ...RACERS.map((_, i) => i).filter((i) => i !== selectedRacer && i !== (selectedRacer + 1) % 16)];
+  const order = [selectedRacer, (selectedRacer + 1) % RACERS.length,
+    ...RACERS.map((_, i) => i).filter((i) => i !== selectedRacer && i !== (selectedRacer + 1) % RACERS.length)];
   return order.map((defIndex, i) => ({
     def: RACERS[defIndex],
     number: defIndex + 1,
@@ -188,7 +188,7 @@ function grantItem(racer) {
   if (state.weather === "storm" && roll < 0.38) racer.item = "shield";
   else
   if (place <= 3) racer.item = roll < 0.35 ? "bubble" : roll < 0.65 ? "shield" : roll < 0.85 ? "cloak" : "magnet";
-  else if (place <= 9) racer.item = ITEM_KEYS[Math.floor(rng() * ITEM_KEYS.length)];
+  else if (place <= 7) racer.item = ITEM_KEYS[Math.floor(rng() * ITEM_KEYS.length)];
   else racer.item = roll < 0.3 ? "turbo" : roll < 0.5 ? "comet" : roll < 0.68 ? "star" : roll < 0.85 ? "emp" : "magnet";
   racer.itemTimer = 1.2 + rng() * 2.4;
 }
@@ -979,8 +979,8 @@ window.addEventListener("keydown", (event) => {
     if (key === "arrowright" || key === "d") selectTrack((state.selectedTrack + 1) % 50);
     if (key === "arrowup" || key === "w") selectTrack((state.selectedTrack + 40) % 50);
     if (key === "arrowdown" || key === "s") selectTrack((state.selectedTrack + 10) % 50);
-    if (key === "[") selectRacer((state.selectedRacer + 15) % 16);
-    if (key === "]") selectRacer((state.selectedRacer + 1) % 16);
+    if (key === "[") selectRacer((state.selectedRacer + RACERS.length - 1) % RACERS.length);
+    if (key === "]") selectRacer((state.selectedRacer + 1) % RACERS.length);
     if (key === "g") setMode("gp");
     if (key === "c") setMode("cup");
     if (key === "t") setMode("ghost");
@@ -1070,8 +1070,8 @@ canvas.addEventListener("pointerdown", (event) => {
         startRace();
       }
       else if (rect.id.startsWith("mode-")) setMode(rect.id.slice(5));
-      else if (rect.id === "racer-prev") selectRacer((state.selectedRacer + 15) % 16);
-      else if (rect.id === "racer-next") selectRacer((state.selectedRacer + 1) % 16);
+      else if (rect.id === "racer-prev") selectRacer((state.selectedRacer + RACERS.length - 1) % RACERS.length);
+      else if (rect.id === "racer-next") selectRacer((state.selectedRacer + 1) % RACERS.length);
       else if (rect.id === "menu") { resetRace(); state.screen = "menu"; }
       else if (rect.id.startsWith("track-")) selectTrack(Number(rect.id.slice(6)));
       else if (rect.id.startsWith("diff-")) state.selectedDifficulty = Number(rect.id.slice(5));
@@ -1209,8 +1209,8 @@ function stageShot(kind) {
   if (kind === "end") {
     state.raceTime = 69.952;
     state.bestLap = 22.650;
-    const times = Array.from({ length: 16 }, (_, i) => 69.952 + i * 0.42 + (i % 3) * 0.13);
-    const order = [0, 1, 3, 2, 4, 6, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    const times = Array.from({ length: RACERS.length }, (_, i) => 69.952 + i * 0.42 + (i % 3) * 0.13);
+    const order = [0, 1, 3, 2, 4, 6, 5, 7, 8, 9];
     order.forEach((racerIndex, place) => {
       const racer = state.racers[racerIndex];
       racer.finished = true;
