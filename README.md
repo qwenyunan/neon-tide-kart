@@ -1,44 +1,43 @@
-# Neon Tide Kart — 12 Tide-Shifting Circuits, 8-Kart Item Chaos, Storm Surges
+# NEON TIDE UFO: Drift-Charge Laser Duels — 16 Pilots · 8 UFO Shapes · 25 Scenes ×2 = 50 Layouts · 3 Surfaces · 8 Items · 4 Modes · Cup Medals
 
 [![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/qwenyunan/neon-tide-kart/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/qwenyunan/neon-tide-kart/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
-**12 circuits · 8 karts · 3 laps · 4 items · drift turbos · a living tide that
-floods a shortcut channel mid-race · reverse / dusk / storm layouts · pearl
-lines · soap-bubble spin-outs · shell shields · live standings with gaps ·
-confetti-and-fireworks podium.** An original, complete kart racer that plays
-offline in a desktop browser from its own static files — every pixel and sound
-is procedural code, with no image, font, audio or library files and no network
-request.
+**16 alien pilots in 16 UFOs (8 saucer shapes) · 25 landmark scenes ×
+forward/reverse = 50 layouts · 3 road surfaces (realistic asphalt / neon
+light-track / metal deck) · 8 items · drift-charge laser + hover boost ·
+slipstream · perfect-start boost · gravity-tide flux channel · cup with
+points + gold/silver/bronze medals · ghost time trial · 2P split-screen ·
+live 16-UFO standings · confetti podium.** An original, complete UFO racer
+that plays offline in a desktop browser from its own static files — every
+pixel and sound is procedural code, no assets, no network request.
 
-## The tide is the track
+## Drift, charge, fire
 
-The signature mechanic: the tide rises and falls on a ~36-second cycle and its
-baseline climbs every lap, so lap 3 is wetter and slicker than lap 1.
+Drifting banks **charge**. Spend 1 charge to **laser the rival ahead**
+(one shot, spins them out) or to **hover-boost** over sandbars and rough
+ground. Tucking in behind a rival builds **slipstream** — full slipstream
+bursts into boost + charge. Hitting the gas in the last instant before GO
+earns a **perfect start** (+charge); holding it early bogs you down. The
+**gravity tide** floods a fast flux channel at high tide and exposes
+dragging sandbars at low tide, rising every lap.
 
-- **High tide** floods the left **tide channel** — ride it for a current boost
-  past the pack — but the wet asphalt cuts steering grip and charges drift
-  turbos faster.
-- **Low tide** exposes **sandbars** that drag both edges of the road, forcing
-  everyone onto the racing line.
-- A live **tide gauge** in the HUD calls the state (rising / high / falling /
-  low) and banners announce the channel opening and closing. Rival AI reads
-  the tide too: some dive for the channel, all avoid the sandbars.
+## 25 scenes × 2 = 50 layouts
 
-## 12 circuits, 4 weathers
+White House · Eiffel Tower · Coral Tide Coast · Moon Base · Mars Canyon ·
+Nebula Ringway · Mothership Deck · Pyramids · Great Wall · Liberty Harbor ·
+Mt. Fuji · Aurora Icefield · Shibuya · Sydney Opera Bay · Rio · Dubai Spire ·
+Rome Colosseum · London Clocktower · Table Mountain · Iceland Volcano ·
+Sahara Oasis · Amazon Canopy · Atlantis Deep · Orbital Station · Grand
+Canyon — each forward **and mirrored reverse**, on asphalt, neon or metal.
 
-Three coasts, each in four layouts that drive differently — not just recolors:
+## Modes
 
-| Coast | Layouts |
-|---|---|
-| Coral Coast Circuit | forward · **Reverse** (every bend mirrored) · **at Dusk** · **Storm Surge** |
-| Sunset Dune Dash | forward · Reverse · at Dusk · Storm Surge |
-| Neon Night Harbor | forward · Reverse · at Dusk · Storm Surge |
-
-Reverse mirrors every curve, dusk slicks the cooling asphalt, and storm surge
-adds rain, the lowest grip and the fastest tide. Pick any of the 12 from the
-menu grid (arrow keys / mouse / number keys).
+- **Grand Prix** — 16 UFOs, 3 laps, live standings with gaps
+- **Cup · Medals** — 4 races, points table, gold/silver/bronze medal saved
+- **Ghost TT** — race your recorded best run (saved per layout)
+- **2P Split** — P1 WASD + F/G, P2 arrows + , . / on one keyboard
 
 ## Play
 
@@ -47,47 +46,24 @@ node serve.ts
 # open http://localhost:8080
 ```
 
-Or open `game/index.html` through any static file server. Keyboard and mouse:
-
-- **Arrows / WASD** — steer, accelerate, brake (menu: pick circuit)
-- **Shift** (while steering) — drift; release for a mini-turbo, longer drift
-  for a super turbo (charges faster on wet high-tide asphalt)
-- **Space** — use the item in your slot (Turbo Pearl, Soap Bubble, Shell
-  Shield, Pearl Magnet); drive through a floating `?` box to draw one, with
-  stronger items for racers further back
-- **P / Esc** pause · **R** restart · **Q** menu · **M** mute
-- Mouse: click circuit cards, difficulty and Start; hold left/right of the
-  screen to steer while racing
-
-## What's in the race
-
-- **7 rival drivers** with distinct karts, racing lines, curve braking,
-  bubble/kart avoidance, item use, tide awareness and gentle rubber-banding;
-  3 difficulties (Cruise / Cup / Storm)
-- **Race structure** — 8-kart starting grid and lights, countdown with launch
-  boost, lap counter with lap/best times, live position and standings with
-  gaps, progress bar, off-road slowdown, kart contact, spin-outs, shield
-  saves, final-lap banner, projected finishing times, confetti + fireworks
-  podium with full final standings
-- **Feel** — pseudo-3D road with hills and fog, parallax coasts and lighthouse,
-  grandstands with crowds, storm rain, tide water lapping the verges, speed
-  lines, drift smoke and sparks, exhaust flames, synthesized
-  engine/pickup/fanfare audio and a marimba loop (WebAudio, no files)
+- **Arrows / WASD** — steer, accelerate, brake (menu: pick layout)
+- **[ ]** — pick your alien pilot · **G/C/T/V** — mode
+- **Shift** (steering) — drift; release for turbo + 1 charge
+- **F** — laser ahead (1 charge) · **G** — hover boost (1 charge)
+- **Space** — use item (Warp Core, Plasma Mine, Force Shield, Tractor
+  Beam, Comet, Cloak, EMP Pulse, Star Fuel) from `?` boxes
+- **P / Esc** pause · **R** restart · **Q** menu · **M** mute · **N** next cup race
 
 ## Layout
 
-- `game/index.html` — page shell; loads the ES modules under `game/src/`
-- `game/src/config.js` — racers, items, 12 generated circuits, difficulties
-- `game/src/track.js` — road construction, scenery/pickup placement, projection
-- `game/src/render.js` — canvas road, tide water, storm rain, vector
-  karts/scenery, HUD with tide gauge, 12-circuit menu, podium
-- `game/src/main.js` — state, input, physics, tide simulation, rival AI,
-  items, race flow, deterministic `?shot=` scenes used for the screenshots
-- `game/src/audio.js` — procedural WebAudio engine, effects and music
-- `main.ts` — hand-in program: copies `game/` and `screenshots/` to the
-  output directory and writes `dossier.json` via `vendor/makefun-game.ts`
-- `screenshots/` — 12-circuit menu grid, high-tide drift turbo at dusk,
-  storm-surge final lap at the item boxes, and the fireworks podium
+- `game/src/config.js` — 16 pilots, 8 items, 25 scenes ×2, modes
+- `game/src/track.js` — road construction, scenery, pickups, projection
+- `game/src/render.js` — landmarks, 3 surfaces, UFOs, lasers, HUD, menu, podium, split-screen
+- `game/src/main.js` — physics, AI, items, laser/hover, slipstream, perfect start, cup/ghost/versus
+- `game/src/audio.js` — procedural WebAudio
+- `main.ts` — hand-in program writing `dossier.json` via `vendor/makefun-game.ts`
+- `screenshots/` — 50-layout menu with 16 UFOs, White House laser + hover +
+  slipstream, Eiffel neon final lap, gold-medal cup podium
 
 ## Verify
 
@@ -96,3 +72,18 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # writes out/dossier.json
 ```
 
 MIT licensed; see `LICENSE`.
+
+
+## Strong learning AI · weather · season save · unlocks
+
+- **Strong adaptive AI**: rubber-banding, slipstream, drift-charge laser/hover,
+  item use, mine dodging and racing-line defence.
+- **Opponent learning**: the game profiles your laser, drift, hover and lane
+  habits (saved locally). Rivals then weave against your laser, charge faster
+  against your drift, block your favourite lane and hover when you hover.
+- **Weather (E in menu)**: ☀ Sunny or ⛈ Thunderstorm — rain, lightning,
+  thunder sound, puddle splashes and 18% less grip.
+- **Season save**: points, wins, podiums and unlocks persist in localStorage.
+  Reverse layouts unlock with season points (🔒 on the menu cards).
+- **Sound**: fully procedural WebAudio — engine, laser, hover, slipstream,
+  countdown, thunder and music. No audio files.

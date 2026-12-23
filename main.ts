@@ -1,4 +1,4 @@
-// Neon Tide Kart — make.fun hand-in program (Node 22, standard library only).
+// NEON TIDE UFO — make.fun hand-in program (Node 22, standard library only).
 //
 // The playable game is the static site under game/ (game/index.html plus its ES
 // modules; no build step, no network request, everything procedural). This
@@ -38,7 +38,7 @@ const caps: DossierCaps = {
 try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, "dossier.json"), dossier);
-  console.log(`Neon Tide Kart: dossier written (${dossier.length} bytes) to ${join(out, "dossier.json")}`);
+  console.log(`NEON TIDE UFO: dossier written (${dossier.length} bytes) to ${join(out, "dossier.json")}`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`main.ts: no dossier.json written: ${err.message}`);

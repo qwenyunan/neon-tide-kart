@@ -72,6 +72,65 @@ export class KartAudio {
   bump() { this.tone(120, 0.12, "square", 0.14, 0, 70); }
   spin() { this.tone(700, 0.5, "triangle", 0.14, 0, 180); }
   drift() { this.tone(500, 0.2, "sawtooth", 0.04, 0, 900); }
+  laser() { this.tone(1600, 0.22, "sawtooth", 0.12, 0, 240); }
+  hover() { this.tone(220, 0.5, "sine", 0.12, 0, 660); }
+  slip() { this.tone(900, 0.3, "triangle", 0.07, 0, 1500); }
+  thunder() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const len = this.ctx.sampleRate * 1.4;
+    const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.03 * white) / 1.03;
+      data[i] = last * 3.2 * (1 - i / len);
+    }
+    const src = this.ctx.createBufferSource(); src.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(70, t + 1.3);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+    src.connect(filter).connect(g).connect(this.master);
+    src.start(t);
+    this.tone(1800, 0.08, "sawtooth", 0.05, 0, 300);
+  }
+  rain() { this.tone(2400, 0.05, "triangle", 0.012, 0, 1800); }
+  shield() { this.tone(520, 0.35, "sine", 0.13, 0, 1040); this.tone(780, 0.3, "triangle", 0.08, 0.08); }
+  mine() { this.tone(340, 0.18, "square", 0.1, 0, 140); this.tone(1200, 0.07, "sine", 0.09, 0.16); }
+  explosion() { this.tone(160, 0.55, "sawtooth", 0.2, 0, 45); this.tone(90, 0.7, "square", 0.16, 0.03, 38); }
+  cloak() { this.tone(1100, 0.5, "sine", 0.1, 0, 220); }
+  emp() { this.tone(1400, 0.4, "sawtooth", 0.14, 0, 90); this.tone(70, 0.5, "square", 0.14, 0.05, 50); }
+  magnet() { [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.16, "triangle", 0.11, i * 0.07)); }
+  star() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.2, "square", 0.09, i * 0.08)); }
+  comet() { this.tone(500, 0.5, "sawtooth", 0.11, 0, 1900); }
+  perfectStart() { [659, 880, 1318].forEach((f, i) => this.tone(f, 0.24, "triangle", 0.15, i * 0.09)); }
+  tooEarly() { this.tone(220, 0.4, "square", 0.14, 0, 110); }
+  unlock() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.26, "triangle", 0.14, i * 0.1)); }
+  chargeFull() { this.tone(1180, 0.12, "sine", 0.12); this.tone(1770, 0.16, "sine", 0.1, 0.08); }
+  overtake() { this.tone(740, 0.14, "triangle", 0.1, 0, 1180); }
+  rainLoop(on) {
+    if (!this.ctx) return;
+    if (on && !this.rainSrc) {
+      const len = this.ctx.sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+      this.rainSrc = this.ctx.createBufferSource();
+      this.rainSrc.buffer = buffer; this.rainSrc.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass"; filter.frequency.value = 1600;
+      this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0.045;
+      this.rainSrc.connect(filter).connect(this.rainGain).connect(this.master);
+      this.rainSrc.start();
+    } else if (!on && this.rainSrc) {
+      try { this.rainSrc.stop(); } catch { /* already stopped */ }
+      this.rainSrc = null;
+    }
+  }
   lap() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.14, "triangle", 0.13, i * 0.09)); }
   fanfare() {
     [523, 659, 784, 1046, 784, 1046].forEach((f, i) => this.tone(f, 0.22, "triangle", 0.15, i * 0.13));
