@@ -105,6 +105,11 @@ export class KartAudio {
   cloak() { this.tone(1100, 0.5, "sine", 0.1, 0, 220); }
   emp() { this.tone(1400, 0.4, "sawtooth", 0.14, 0, 90); this.tone(70, 0.5, "square", 0.14, 0.05, 50); }
   magnet() { [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.16, "triangle", 0.11, i * 0.07)); }
+  abduct() {
+    [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.18, "sine", 0.12, i * 0.09));
+    this.tone(300, 0.9, "sine", 0.08, 0, 1400);
+  }
+  drop() { this.tone(1200, 0.45, "sine", 0.13, 0, 180); this.tone(140, 0.3, "square", 0.12, 0.42, 60); }
   star() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.2, "square", 0.09, i * 0.08)); }
   comet() { this.tone(500, 0.5, "sawtooth", 0.11, 0, 1900); }
   perfectStart() { [659, 880, 1318].forEach((f, i) => this.tone(f, 0.24, "triangle", 0.15, i * 0.09)); }

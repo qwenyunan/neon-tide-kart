@@ -6,7 +6,7 @@
 
 **16 alien pilots in 16 UFOs (8 saucer shapes) · 25 landmark scenes ×
 forward/reverse = 50 layouts · 3 road surfaces (realistic asphalt / neon
-light-track / metal deck) · 8 items · drift-charge laser + hover boost ·
+light-track / metal deck) · 8 items (incl. cute mothership abduction) · drift-charge laser + hover boost ·
 slipstream · perfect-start boost · gravity-tide flux channel · cup with
 points + gold/silver/bronze medals · ghost time trial · 2P split-screen ·
 live 16-UFO standings · confetti podium.** An original, complete UFO racer
@@ -56,7 +56,7 @@ node serve.ts
 
 ## Layout
 
-- `game/src/config.js` — 16 pilots, 8 items, 25 scenes ×2, modes
+- `game/src/config.js` — 16 pilots, 8 items (incl. cute mothership abduction), 25 scenes ×2, modes
 - `game/src/track.js` — road construction, scenery, pickups, projection
 - `game/src/render.js` — landmarks, 3 surfaces, UFOs, lasers, HUD, menu, podium, split-screen
 - `game/src/main.js` — physics, AI, items, laser/hover, slipstream, perfect start, cup/ghost/versus
@@ -87,3 +87,5 @@ MIT licensed; see `LICENSE`.
   Reverse layouts unlock with season points (🔒 on the menu cards).
 - **Sound**: fully procedural WebAudio — engine, laser, hover, slipstream,
   countdown, thunder and music. No audio files.
+
+- **Mothership item** (one of the 8, no extra items): a cute pink mothership abducts the nearest rival ahead, lifts them for exactly 1 second, then drops them back onto the track spinning.

@@ -42,7 +42,7 @@ export const ITEMS = {
   turbo:  { label: "WARP CORE",    icon: "»", color: "#ffd23f", blurb: "Instant warp burst" },
   bubble: { label: "PLASMA MINE",  icon: "○", color: "#7fe7ff", blurb: "Drop it; rivals spin" },
   shield: { label: "FORCE SHIELD", icon: "◍", color: "#7dff9a", blurb: "Blocks one hit" },
-  magnet: { label: "TRACTOR BEAM", icon: "✦", color: "#ff8ae2", blurb: "Pulls pearls to you" },
+  magnet: { label: "MOTHERSHIP", icon: "🛸", color: "#ff8ae2", blurb: "Cute mothership abducts a rival for 1s, then drops them" },
   comet:  { label: "COMET",        icon: "☄", color: "#ff8a2a", blurb: "Homes to the rival ahead" },
   cloak:  { label: "CLOAK",        icon: "◐", color: "#b46aff", blurb: "Invisible + untouchable" },
   emp:    { label: "EMP PULSE",    icon: "⚡", color: "#6ae2ff", blurb: "Slows every UFO nearby" },

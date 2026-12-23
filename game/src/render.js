@@ -829,6 +829,7 @@ export function drawRace(ctx, state, cameraIdx = 0) {
   }
   ctx.globalAlpha = 1;
   drawLasers(ctx, state, player, baseSegment);
+  drawMothership(ctx, state, player, baseSegment);
   drawParticles(ctx, state);
   // The player's kart, anchored low-centre with steering lean and drift smoke.
   const speedRatio = player.speed / MAX_SPEED;
@@ -1010,6 +1011,56 @@ function drawHud(ctx, state, cameraIdx = 0) {
   drawMinimap(ctx, state, player);
   drawProgressBar(ctx, state);
   if (state.muted) text(ctx, "MUTED (M)", W - 36, H - 44, 15, "#ffffff", "right");
+}
+
+function drawMothership(ctx, state, player, baseSegment) {
+  const ship = state.mothership;
+  if (!ship || !ship.target) return;
+  const target = ship.target;
+  const dz = target.z - player.z;
+  const t = clamp(1 - dz / (SEGMENT_LENGTH * 30), 0.15, 1);
+  const cx = W / 2 + target.x * 300 * t;
+  const cy = 352 - t * 128 + Math.sin(state.time * 3) * 7;
+  const w = 120 + t * 300;
+  const lift = target.abducted > 0 ? clamp(1 - Math.abs(target.abducted - 0.5) * 2, 0, 1) : 0;
+  // Tractor beam cone down to the victim.
+  const beamBottomY = cy + 150 + t * 190 - lift * 60;
+  polygon(ctx, [[cx - w * 0.16, cy + w * 0.10], [cx + w * 0.16, cy + w * 0.10],
+    [cx + w * 0.30, beamBottomY], [cx - w * 0.30, beamBottomY]], "rgba(140,255,190,0.30)");
+  polygon(ctx, [[cx - w * 0.08, cy + w * 0.10], [cx + w * 0.08, cy + w * 0.10],
+    [cx + w * 0.16, beamBottomY], [cx - w * 0.16, beamBottomY]], "rgba(220,255,230,0.38)");
+  for (let i = 0; i < 12; i++) {
+    const yy = cy + w * 0.14 + ((state.time * 160 + i * 47) % (beamBottomY - cy));
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.beginPath(); ctx.arc(cx + Math.sin(i * 2.4) * w * 0.13, yy, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  // Cute mothership: pink dome, big eyes, blush, heart lights.
+  ctx.fillStyle = "rgba(20,30,52,0.30)";
+  ctx.beginPath(); ctx.ellipse(cx, cy + w * 0.16, w * 0.52, w * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff8ae2";
+  ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.52, w * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffb3ec";
+  ctx.beginPath(); ctx.ellipse(cx, cy - w * 0.05, w * 0.40, w * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(191,233,255,0.92)";
+  ctx.beginPath(); ctx.ellipse(cx, cy - w * 0.13, w * 0.24, w * 0.17, 0, Math.PI, 0); ctx.fill();
+  // Alien captain face in the dome.
+  ctx.fillStyle = "#8dff6a";
+  ctx.beginPath(); ctx.ellipse(cx, cy - w * 0.14, w * 0.11, w * 0.10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#173f5f";
+  ctx.beginPath(); ctx.ellipse(cx - w * 0.045, cy - w * 0.15, w * 0.028, w * 0.042, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + w * 0.045, cy - w * 0.15, w * 0.028, w * 0.042, 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,120,170,0.8)";
+  ctx.beginPath(); ctx.arc(cx - w * 0.085, cy - w * 0.10, w * 0.028, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + w * 0.085, cy - w * 0.10, w * 0.028, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 9; i++) {
+    const lx = cx - w * 0.42 + i * w * 0.105;
+    ctx.fillStyle = ["#ffd23f", "#7fe7ff", "#ff3fa4"][i % 3];
+    ctx.beginPath(); ctx.arc(lx, cy + w * 0.09, w * 0.026, 0, Math.PI * 2); ctx.fill();
+  }
+  text(ctx, "🛸 MOTHERSHIP", cx, cy - w * 0.34, Math.max(15, w * 0.075), "#ffb3ec", "center");
+  if (target.abducted > 0) {
+    text(ctx, `${target.def.name} ${target.abducted.toFixed(1)}s`, cx, beamBottomY + 24, 17, "#b6ff5e", "center");
+  }
 }
 
 function drawWeather(ctx, state) {

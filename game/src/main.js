@@ -54,7 +54,7 @@ const state = {
   selectedRacer: 0,
   mode: "gp",
   cupRace: 0, cupPoints: {}, cupMedal: store.get("ntu-medal") || "",
-  weather: "sunny", lightning: 0, thunderTimer: 4,
+  weather: "sunny", lightning: 0, thunderTimer: 4, mothership: null,
   season: (() => { try { return JSON.parse(store.get("ntu-season") || "{}"); } catch { return {}; } })(),
   profile: (() => { try { return JSON.parse(store.get("ntu-profile") || "{}"); } catch { return {}; } })(),
   lasers: [], ghostSamples: [], ghostBest: null, ghostTime: 0,
@@ -201,8 +201,24 @@ function useItem(racer) {
     racer.shield = true;
     if (racer.isPlayer) { audio.shield(); showBanner("FORCE SHIELD UP", "", 0.9); }
   } else if (item === "magnet") {
+    // Cute mothership: abduct the nearest rival ahead for 1 second, then drop them.
+    const target = state.racers.filter((r) => r !== racer && !r.hidden && !r.finished
+      && r.z > racer.z && r.cloak <= 0 && r.star <= 0 && !r.abducted)
+      .sort((a, b) => a.z - b.z)[0];
     racer.magnet = 6;
-    if (racer.isPlayer) { audio.magnet(); showBanner("TRACTOR BEAM!", "Pearls drift toward you", 1.1); }
+    if (target && !target.shield) {
+      target.abducted = 1.0;
+      target.abductFrom = target.z;
+      target.speed *= 0.25;
+      target.boost = 0;
+      state.mothership = { target, owner: racer, life: 1.45 };
+      if (racer.isPlayer || target.isPlayer) audio.abduct();
+      if (racer.isPlayer) showBanner("🛸 MOTHERSHIP!", `Abducting ${target.def.name} for 1s…`, 1.2);
+      if (target.isPlayer) showBanner("🛸 ABDUCTED!", "The mothership has you!", 1.2);
+    } else {
+      if (target && target.shield) target.shield = false;
+      if (racer.isPlayer) { audio.magnet(); showBanner("🛸 MOTHERSHIP!", target ? "Shield blocked the beam!" : "No rival ahead — pearls incoming", 1.1); }
+    }
   } else if (item === "comet") {
     const ahead = state.racers.filter((r) => r !== racer && !r.hidden && !r.finished && r.z > racer.z)
       .sort((a, b) => a.z - b.z)[0];
@@ -760,6 +776,25 @@ function update(dt) {
 
   for (const laser of state.lasers) laser.life -= dt;
   state.lasers = state.lasers.filter((l) => l.life > 0);
+  // Mothership abduction: lift for exactly 1s, then drop them back down.
+  for (const racer of state.racers) {
+    if (racer.abducted > 0) {
+      racer.abducted -= dt;
+      racer.speed = Math.min(racer.speed, MAX_SPEED * 0.12);
+      racer.z -= MAX_SPEED * 0.10 * dt; // carried backwards while lifted
+      if (racer.abducted <= 0) {
+        racer.abducted = 0;
+        racer.spin = Math.max(racer.spin, 0.55);
+        racer.speed = MAX_SPEED * 0.18;
+        if (racer.isPlayer || (state.mothership && state.mothership.owner.isPlayer)) audio.drop();
+        if (racer.isPlayer) showBanner("DROPPED!", "Back on the track — go!", 1.0);
+      }
+    }
+  }
+  if (state.mothership) {
+    state.mothership.life -= dt;
+    if (state.mothership.life <= 0) state.mothership = null;
+  }
   if (state.launchPenalty > 0) state.launchPenalty -= dt;
   if (state.screen === "countdown") {
     if (humanControls(0).gas && state.gasAt === null) state.gasAt = state.countdown;
@@ -986,7 +1021,9 @@ function stageShot(kind) {
       state.steerVisual = -0.7;
       state.tideLevel = 0.86; state.tideState = "high"; state.shortcutOpen = true;
       state.skyOffset = 760;
-      showBanner("LASER + HOVER + SLIPSTREAM!", "Drift charge spent: laser ahead, hover boost on!", 9);
+      state.racers[4].abducted = 0.72;
+      state.mothership = { target: state.racers[4], owner: player, life: 9 };
+      showBanner("LASER + HOVER + MOTHERSHIP!", "Drift charge spent: laser ahead, mothership abducts a rival!", 9);
     } else {
       // Final lap at Neon Night Harbor, staged just before a row of item
       // boxes so the ? boxes, pearls and shield all read in one frame.
