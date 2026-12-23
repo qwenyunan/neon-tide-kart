@@ -81,15 +81,21 @@ MIT licensed; see `LICENSE`.
 - **Opponent learning**: the game profiles your laser, drift, hover and lane
   habits (saved locally). Rivals then weave against your laser, charge faster
   against your drift, block your favourite lane and hover when you hover.
-- **Weather (E in menu)**: ☀ Sunny or ⛈ Thunderstorm — rain, thunder,
-  puddle splashes and 18% less grip. **Lightning randomly targets a racer**
-  (warning reticle first, then the bolt spins them out); the **shield item
-  blocks one strike** and drops far more often in storms.
+- **Weather (E in menu cycles)**: ☀ Sunny, ⛈ Thunderstorm or ❄ Snow.
+  Storm: rain, thunder and 18% less grip. **Lightning randomly targets a
+  racer** (warning reticle first, then the bolt spins them out); the
+  **shield item blocks one strike** and drops far more often in storms.
+  **Rain puddles aquaplane**: standing-water zones on the road kill your
+  steering and slide you wide with splash spray — hover boost flies over
+  them, and rivals steer around them. Snow: falling flakes, 14% less grip,
+  and the same zones freeze into **ice patches** that slide even harder,
+  plus short **snowdrift patches** piled on the left/right road edges that
+  drag and slide whichever side rides through them.
 - **Season save**: points, wins, podiums and unlocks persist in localStorage.
   Reverse layouts unlock with season points (🔒 on the menu cards).
 - **Sound**: fully procedural WebAudio — engine, laser, hover, slipstream,
   countdown, thunder and music. No audio files.
 
 - **Mothership item** (one of the 8, no extra items): a cute pink mothership abducts the nearest rival ahead, lifts them for exactly 1 second, then drops them back onto the track spinning.
-- **3D feel, coloured shadows**: extruded UFO hulls with coloured side walls, radial-lit decks, bevel rims and hull-tinted cast shadows; three parallax backdrop layers, horizon haze, raised track bed with sunlit/shadow embankments, and teal-violet cast shadows under every roadside prop and landmark — volume is shaped by coloured shadow, never grey.
+- **3D feel, coloured shadows**: extruded UFO hulls with coloured side walls, radial-lit decks, bevel rims and hull-tinted cast shadows; three parallax backdrop layers, horizon haze, raised track bed with sunlit/shadow embankments, wide raised 3D kerb blocks (bright top face, dark outer slope, inner bevel highlight, block joints, violet cast shadow on the grass and a step shadow on the road edge), and teal-violet cast shadows under every roadside prop and landmark — volume is shaped by coloured shadow, never grey.
 - **Polished procedural art**: gradient glass HUD with speed gauge and highlighted standings, shaded clouds/stars, ridgeline-lit parallax hills, detailed White House/Eiffel landmarks, textured asphalt/neon/metal surfaces with wet sheen, gradient UFO hulls with panel lines, side pods, glowing rim lights and particle trails, denser two-row roadside scenery, and a soft vignette — still zero assets.

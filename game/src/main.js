@@ -39,7 +39,7 @@ function makeRacers(selectedRacer = 0) {
     spin: 0, boost: 0, shield: false, item: null, itemTimer: 0,
     pearls: 0, steerVisual: 0,
     charge: 0, hover: 0, cloak: 0, star: 0, magnet: 0,
-    driftCharge: 0, drifting: false, slip: 0, slipTarget: null, hidden: false,
+    driftCharge: 0, drifting: false, slip: 0, slipTarget: null, hidden: false, aqua: 0, slide: 0,
     lanePhase: rng() * Math.PI * 2,
     laneBias: (rng() - 0.5) * 0.9,
     aggression: 0.85 + rng() * 0.3,
@@ -359,7 +359,46 @@ function updateTide(dt) {
     else showBanner("TIDE FALLING", "Channel closed — sandbars drag the edges", 1.4);
   }
 }
-const tideGrip = () => (state.track.def.grip || 1) * (state.shortcutOpen ? 0.84 : state.tideState === "low" ? 1.06 : 1) * (state.weather === "storm" ? 0.82 : 1);
+const weatherGrip = () => state.weather === "storm" ? 0.82 : state.weather === "snow" ? 0.86 : 1;
+const tideGrip = () => (state.track.def.grip || 1) * (state.shortcutOpen ? 0.84 : state.tideState === "low" ? 1.06 : 1) * weatherGrip();
+
+// Standing water (storm) / frozen ice patches (snow): the puddle zones laid
+// into the track. Hitting one at speed aquaplanes — steering goes vague and
+// the kart keeps sliding the way it was already going. Hover flies over.
+function puddleAt(racer) {
+  if (state.weather === "sunny" || racer.hover > 0) return null;
+  const seg = segmentAt(state.track.segments, racer.z);
+  if (!seg) return null;
+  // Deep snowdrift on one edge (snow only) slides like an ice patch.
+  if (state.weather === "snow" && seg.snowPatch
+      && Math.abs(racer.x - seg.snowPatch.x) < seg.snowPatch.w / 2) {
+    return seg.snowPatch;
+  }
+  const puddle = seg.puddle;
+  return puddle && Math.abs(racer.x - puddle.x) < puddle.w / 2 ? puddle : null;
+}
+function updateAqua(racer, dt) {
+  const puddle = puddleAt(racer);
+  const speedRatio = racer.speed / MAX_SPEED;
+  if (puddle && speedRatio > 0.35) {
+    const ice = state.weather === "snow" ? 1.35 : 1; // frozen puddles are slicker
+    racer.aqua = clamp(racer.aqua + dt * 4.2 * puddle.depth * ice, 0, 1);
+    if (racer.isPlayer && racer.aqua > 0.25 && rng() < 0.85) {
+      // Splash spray kicked up on both sides.
+      for (const side of [-1, 1]) state.particles.push({
+        x: VIEW.width / 2 + side * (70 + rng() * 40), y: VIEW.height - 44,
+        vx: side * (120 + rng() * 190), vy: -(90 + rng() * 170),
+        life: 0.5, size: 3 + rng() * 6,
+        color: state.weather === "snow" ? "rgba(240,250,255,0.95)" : "rgba(160,220,255,0.95)",
+      });
+      if (rng() < 0.3) audio.splash();
+    }
+  } else {
+    racer.aqua = Math.max(0, racer.aqua - dt * 1.2);
+  }
+  if (racer.isPlayer) state.aqua = racer.aqua;
+  return racer.aqua;
+}
 
 // ---------------------------------------------------------------- physics
 // Slipstream: tuck in behind a rival to build charge and top speed.
@@ -439,10 +478,18 @@ function updateHuman(player, dt, controls) {
     if (offroad && player.speed > topSpeed) player.speed -= (MAX_SPEED / 1.4) * dt;
     player.speed = clamp(player.speed, 0, topSpeed);
 
+    const aqua = updateAqua(player, dt);
     const handling = 0.9 + player.def.stats[2] * 0.05;
-    const steerPower = dt * (1.15 + speedRatio * 1.5) * (player.drifting ? 1.45 : 1) * tideGrip() * handling;
-    player.x += clamp(steerInput, -1, 1) * steerPower * clamp(speedRatio * 1.6, 0, 1);
-    player.x -= seg.curve * speedRatio * speedRatio * dt * 0.30 / tideGrip();
+    // Aquaplaning: steering authority collapses, the bend throws you wide,
+    // and the kart keeps sliding in its old direction (player.slide).
+    const steerPower = dt * (1.15 + speedRatio * 1.5) * (player.drifting ? 1.45 : 1)
+      * tideGrip() * handling * (1 - 0.62 * aqua);
+    const steerDelta = clamp(steerInput, -1, 1) * steerPower * clamp(speedRatio * 1.6, 0, 1);
+    player.slide = player.slide * Math.exp(-dt * (aqua > 0.05 ? 2.2 : 6))
+      + steerDelta * aqua * 0.9;
+    player.x += steerDelta + player.slide * dt * 0.9;
+    player.x -= seg.curve * speedRatio * speedRatio * dt * 0.30 / tideGrip() * (1 + 1.1 * aqua);
+    if (aqua > 0.05) player.speed -= MAX_SPEED * 0.10 * aqua * dt; // water drag
     player.x = clamp(player.x, -2.35, 2.35);
     if (offroad && speedRatio > 0.25 && player.isPlayer && rng() < 0.5) {
       state.particles.push({
@@ -541,7 +588,9 @@ function updateAI(racer, dt) {
       racer.driftCharge = clamp(racer.driftCharge + dt / 1.5 * learnDrift, 0, 1);
       if (racer.driftCharge >= 1) { racer.driftCharge = 0; racer.charge = Math.min(2, racer.charge + 1); racer.boost = Math.max(racer.boost, 0.7); }
     }
+    const aqua = updateAqua(racer, dt);
     let target = MAX_SPEED * racer.def.skill * difficulty.aiScale * rubberBand * curveSlow
+      * (1 - 0.16 * aqua)
       * (1 + racer.slip * 0.08) * (racer.hover > 0 ? 1.16 : 1)
       * (state.shortcutOpen && racer.x < -0.72 ? 1.10 : state.tideState === "low" && Math.abs(racer.x) > 0.82 ? 0.78 : 1)
       * (0.97 + tideGrip() * 0.03);
@@ -578,6 +627,16 @@ function updateAI(racer, dt) {
       }
     }
     if (state.shortcutOpen && racer.number % 3 === 0) targetX = -0.88; // some rivals ride the channel
+    // Rivals steer around standing water / ice when they spot it ahead,
+    // and wobble while aquaplaning through it.
+    if (state.weather !== "sunny" && racer.hover <= 0) {
+      const ahead = segmentAt(state.track.segments, racer.z + SEGMENT_LENGTH * 9);
+      const hazard = ahead && (state.weather === "snow" && ahead.snowPatch ? ahead.snowPatch : ahead.puddle);
+      if (hazard && Math.abs(racer.x - hazard.x) < hazard.w / 2 + 0.15) {
+        targetX = hazard.x + (racer.x >= hazard.x ? 0.78 : -0.78);
+      }
+      if (aqua > 0.1) targetX += Math.sin(state.time * 7 + racer.lanePhase) * 0.45 * aqua;
+    }
     targetX = clamp(targetX, state.tideState === "low" ? -0.72 : -0.92, state.tideState === "low" ? 0.72 : 0.92);
     const before = racer.x;
     racer.x += clamp(targetX - racer.x, -dt * 1.5, dt * 1.5);
@@ -926,7 +985,7 @@ window.addEventListener("keydown", (event) => {
     if (key === "c") setMode("cup");
     if (key === "t") setMode("ghost");
     if (key === "v") setMode("versus");
-    if (key === "e") { state.weather = state.weather === "sunny" ? "storm" : "sunny"; audio.rainLoop(state.weather === "storm"); }
+    if (key === "e") { state.weather = state.weather === "sunny" ? "storm" : state.weather === "storm" ? "snow" : "sunny"; audio.rainLoop(state.weather !== "sunny"); }
     if (key === "enter" || key === " ") {
       if (state.mode === "cup") { state.cupRace = 0; state.cupPoints = {}; }
       startRace();
@@ -1016,6 +1075,7 @@ canvas.addEventListener("pointerdown", (event) => {
       else if (rect.id === "menu") { resetRace(); state.screen = "menu"; }
       else if (rect.id.startsWith("track-")) selectTrack(Number(rect.id.slice(6)));
       else if (rect.id.startsWith("diff-")) state.selectedDifficulty = Number(rect.id.slice(5));
+      else if (rect.id === "weather") { state.weather = state.weather === "sunny" ? "storm" : state.weather === "storm" ? "snow" : "sunny"; audio.rainLoop(state.weather !== "sunny"); }
       return;
     }
   }
@@ -1112,7 +1172,8 @@ function stageShot(kind) {
       });
       state.tideLevel = 0.92; state.tideState = "high"; state.shortcutOpen = true;
       state.lightningStrike = { target: state.racers[1], life: 9 };
-      showBanner("⚡ LIGHTNING STRIKE!", "Random storm bolt — shield item blocks it", 9);
+      state.aqua = 0.85; player.aqua = 0.85; // mid-puddle aquaplane
+      showBanner("⚡ LIGHTNING STRIKE!", "Shield blocks the bolt · puddles aquaplane — hover skips them", 9);
     }
     const offsets = kind === "item"
       ? [0, 3400, 2100, -900, 4600, -1900, -3000, -4200, 5600, -5200, 1300, -6200, 6800, -7200, 8000, -8200]

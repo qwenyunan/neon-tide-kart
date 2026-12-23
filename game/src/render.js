@@ -564,8 +564,8 @@ function drawLandmark(ctx, def, skyOffset) {
 }
 
 // ---------------------------------------------------------------- road segments
-function renderSegment(ctx, trackDef, x1, y1, w1, x2, y2, w2, colorBand) {
-  const r1 = w1 * 1.14, r2 = w2 * 1.14;
+function renderSegment(ctx, trackDef, x1, y1, w1, x2, y2, w2, colorBand, puddle = null, weather = "sunny", snowPatch = null) {
+  const r1 = w1 * 1.26, r2 = w2 * 1.26;
   const l1 = w1 * 0.035, l2 = w2 * 0.035;
   const surface = trackDef.surface || "asphalt";
   ctx.fillStyle = colorBand ? trackDef.grassA : trackDef.grassB;
@@ -596,10 +596,114 @@ function renderSegment(ctx, trackDef, x1, y1, w1, x2, y2, w2, colorBand) {
     "rgba(255,236,190,0.20)");
   polygon(ctx, [[x1 + r1, y1], [x1 + r1 * 1.12, y1 + bed1], [x2 + r2 * 1.12, y2 + bed2], [x2 + r2, y2]],
     "rgba(38,32,96,0.42)");
-  polygon(ctx, [[x1 - r1, y1], [x1 + r1, y1], [x2 + r2, y2], [x2 - r2, y2]],
-    colorBand ? trackDef.rumbleA : trackDef.rumbleB);
+  // ---- Raised 3D kerbs (路肩): wide alternating blocks standing proud of
+  // the road. Each block is built from shaded faces, not a flat stripe:
+  // violet cast shadow on the grass, a dark outer slope face (the side of
+  // the block), a bright flat top, a white inner bevel catching the light,
+  // a groove line, block joints at every segment boundary and speckle on
+  // the top face near the camera. Left kerb is sunlit, right kerb falls
+  // into coloured blue-violet shade, so the pair reads as solid geometry.
+  const kerbBase = colorBand ? trackDef.rumbleA : trackDef.rumbleB;
+  for (const side of [-1, 1]) {
+    const sun = side < 0;
+    const band = (a, b, color) => polygon(ctx, [
+      [x1 + side * w1 * a, y1], [x1 + side * w1 * b, y1],
+      [x2 + side * w2 * b, y2], [x2 + side * w2 * a, y2],
+    ], color);
+    band(1.26, 1.345, sun ? "rgba(64,32,128,0.30)" : "rgba(38,32,96,0.52)"); // cast shadow
+    band(1.17, 1.26, shade(kerbBase, sun ? -62 : -108));                      // outer slope face
+    band(1.245, 1.26, shade(kerbBase, sun ? -105 : -150));                    // slope foot shadow
+    band(1.035, 1.17, shade(kerbBase, sun ? 22 : -6));                        // flat top face
+    band(1.10, 1.115, shade(kerbBase, sun ? -34 : -58));                      // top groove
+    band(1.00, 1.035, shade(kerbBase, sun ? 58 : 30));                        // inner bevel highlight
+    // Block joint: dark seam + light lip at the far edge of each block.
+    const jointH = Math.min(4, Math.max(0.8, (y1 - y2) * 0.20));
+    if (y1 - y2 > 2.5) {
+      polygon(ctx, [
+        [x1 + side * w1 * 1.00, y2 + jointH], [x1 + side * w1 * 1.26, y2 + jointH],
+        [x2 + side * w2 * 1.26, y2], [x2 + side * w2 * 1.00, y2],
+      ], "rgba(20,16,48,0.55)");
+      polygon(ctx, [
+        [x1 + side * w1 * 1.035, y2 + jointH * 2], [x1 + side * w1 * 1.17, y2 + jointH * 2],
+        [x1 + side * w1 * 1.17, y2 + jointH], [x1 + side * w1 * 1.035, y2 + jointH],
+      ], "rgba(255,255,255,0.35)");
+    }
+    // Worn speckle on the top face, denser near the camera.
+    if (y1 - y2 > 6) {
+      const sp = Math.max(1, w1 * 0.008);
+      for (let i = 0; i < 7; i++) {
+        const fx = x1 + side * w1 * (1.05 + (((i * 29 + Math.round(y1)) % 10) / 10) * 0.10);
+        ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.28)" : "rgba(20,16,48,0.28)";
+        ctx.fillRect(fx, y2 + ((i * 17) % 9) / 9 * (y1 - y2), sp * 1.8, sp);
+      }
+    }
+  }
   polygon(ctx, [[x1 - w1, y1], [x1 + w1, y1], [x2 + w2, y2], [x2 - w2, y2]],
     colorBand ? trackDef.roadA : trackDef.roadB);
+  // Step shadow the raised kerb throws onto the road edge + bright lip line.
+  for (const side of [-1, 1]) {
+    polygon(ctx, [
+      [x1 + side * w1 * 0.955, y1], [x1 + side * w1, y1],
+      [x2 + side * w2, y2], [x2 + side * w2 * 0.955, y2],
+    ], side < 0 ? "rgba(20,16,48,0.20)" : "rgba(38,32,96,0.38)");
+  }
+  // Standing water / ice patch: glossy reflective band with ripple rings
+  // in rain, pale cracked sheet in snow. This is the aquaplaning zone.
+  if (puddle) {
+    const a = puddle.x - puddle.w / 2, b = puddle.x + puddle.w / 2;
+    const ice = weather === "snow";
+    polygon(ctx, [
+      [x1 + a * w1, y1], [x1 + b * w1, y1], [x2 + b * w2, y2], [x2 + a * w2, y2],
+    ], ice ? "rgba(205,238,255,0.78)" : "rgba(56,140,235,0.62)");
+    polygon(ctx, [
+      [x1 + (a + 0.06) * w1, y1], [x1 + (a + puddle.w * 0.45) * w1, y1],
+      [x2 + (a + puddle.w * 0.45) * w2, y2], [x2 + (a + 0.06) * w2, y2],
+    ], ice ? "rgba(255,255,255,0.55)" : "rgba(170,225,255,0.50)"); // sky reflection
+    polygon(ctx, [
+      [x1 + (b - 0.05) * w1, y1], [x1 + b * w1, y1], [x2 + b * w2, y2], [x2 + (b - 0.05) * w2, y2],
+    ], ice ? "rgba(120,180,230,0.65)" : "rgba(18,70,160,0.55)"); // deep edge
+    if (y1 - y2 > 5) {
+      ctx.strokeStyle = ice ? "rgba(255,255,255,0.85)" : "rgba(220,245,255,0.8)";
+      ctx.lineWidth = Math.max(1, (y1 - y2) * 0.07);
+      const cxp = x1 + puddle.x * w1, cyp = (y1 + y2) / 2;
+      ctx.beginPath();
+      ctx.ellipse(cxp, cyp, Math.max(2, puddle.w * w1 * 0.30), Math.max(1, (y1 - y2) * 0.30), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (ice) { // cracks across the frozen sheet
+        ctx.strokeStyle = "rgba(90,150,210,0.7)"; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x1 + a * w1, y1); ctx.lineTo(cxp, cyp); ctx.lineTo(x1 + b * w1, y2);
+        ctx.moveTo(cxp, cyp); ctx.lineTo(x1 + (b - 0.1) * w1, y1);
+        ctx.stroke();
+      }
+    }
+  }
+  // Snowdrift patch: mounded deep snow piled on one road edge — bright
+  // crest, blue-violet shaded flank, sparkle. Riding it slides that side.
+  if (snowPatch) {
+    const a = snowPatch.x - snowPatch.w / 2, b = snowPatch.x + snowPatch.w / 2;
+    polygon(ctx, [
+      [x1 + a * w1, y1], [x1 + b * w1, y1], [x2 + b * w2, y2], [x2 + a * w2, y2],
+    ], "rgba(238,247,255,0.96)");
+    const crest = snowPatch.x + snowPatch.side * 0.10;
+    polygon(ctx, [
+      [x1 + (crest - 0.13) * w1, y1], [x1 + (crest + 0.13) * w1, y1],
+      [x2 + (crest + 0.13) * w2, y2], [x2 + (crest - 0.13) * w2, y2],
+    ], "rgba(255,255,255,0.95)"); // sunlit crest
+    const flank = snowPatch.side > 0 ? [crest + 0.13, b] : [a, crest - 0.13];
+    polygon(ctx, [
+      [x1 + flank[0] * w1, y1], [x1 + flank[1] * w1, y1],
+      [x2 + flank[1] * w2, y2], [x2 + flank[0] * w2, y2],
+    ], "rgba(150,190,240,0.75)"); // shaded flank
+    if (y1 - y2 > 5) {
+      for (let i = 0; i < 6; i++) {
+        const fx = x1 + (a + ((i * 37 + Math.round(y1)) % 10) / 10 * snowPatch.w) * w1;
+        ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.95)" : "rgba(170,215,255,0.8)";
+        const sp = Math.max(1, w1 * 0.007);
+        ctx.fillRect(fx, y2 + ((i * 13) % 9) / 9 * (y1 - y2), sp * 1.6, sp);
+      }
+    }
+  }
   // Wet-look centre sheen + glowing road edges on every surface.
   polygon(ctx, [[x1 - w1 * 0.42, y1], [x1 + w1 * 0.10, y1], [x2 + w2 * 0.10, y2], [x2 - w2 * 0.42, y2]],
     "rgba(255,255,255,0.075)");
@@ -1276,7 +1380,9 @@ export function drawRace(ctx, state, cameraIdx = 0) {
     if (seg.p1.camera.z <= CAMERA_DEPTH || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= maxY) continue;
     renderSegment(ctx, def,
       seg.p1.screen.x, seg.p1.screen.y, seg.p1.screen.w,
-      seg.p2.screen.x, seg.p2.screen.y, seg.p2.screen.w, seg.color);
+      seg.p2.screen.x, seg.p2.screen.y, seg.p2.screen.w, seg.color,
+      state.weather === "sunny" ? null : seg.puddle, state.weather,
+      state.weather === "snow" ? seg.snowPatch : null);
     if (seg.index === 0) drawStartLine(ctx, seg);
     fogOverlay(ctx, 0, seg.p2.screen.y, W, seg.p1.screen.y - seg.p2.screen.y, seg.fog * 0.85, def.fog);
     maxY = seg.p1.screen.y;
@@ -1674,6 +1780,31 @@ function drawMothership(ctx, state, player, baseSegment) {
 }
 
 function drawWeather(ctx, state) {
+  if (state.weather === "snow") {
+    // Snowfall: three flake layers drifting sideways, pale blue wash,
+    // snow settling along the bottom of the frame.
+    ctx.fillStyle = "rgba(190,220,250,0.13)";
+    ctx.fillRect(0, 0, W, H);
+    for (let layer = 0; layer < 3; layer++) {
+      const count = 90 - layer * 22, fall = 90 + layer * 85, sway = 26 + layer * 20;
+      ctx.fillStyle = `rgba(255,255,255,${0.55 + layer * 0.2})`;
+      for (let i = 0; i < count; i++) {
+        const fx = ((i * 173 + layer * 61 + Math.sin(state.time * 0.9 + i) * sway + state.time * 24) % (W + 30) + W + 30) % (W + 30) - 15;
+        const fy = ((i * 97 + layer * 43 + state.time * fall) % (H + 24)) - 12;
+        ctx.beginPath(); ctx.arc(fx, fy, 1.4 + layer * 1.5 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.fillStyle = "rgba(245,250,255,0.85)";
+    ctx.beginPath(); ctx.ellipse(W * 0.18, H + 6, W * 0.30, 26, 0, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(W * 0.82, H + 8, W * 0.34, 30, 0, Math.PI, 0); ctx.fill();
+    panel(ctx, 18, H - 196, 300, 34, "rgba(16,32,58,0.72)");
+    text(ctx, "❄ SNOW · grip -14% · ice + snowdrifts slide!", 30, H - 174, 16, "#e3f2ff");
+    if (state.aqua > 0.25) {
+      panel(ctx, W / 2 - 170, H - 238, 340, 40, "rgba(20,50,90,0.78)");
+      text(ctx, "🧊 ICE PATCH — SLIDING!", W / 2, H - 218, 20, "#bfe9ff", "center");
+    }
+    return;
+  }
   if (state.weather !== "storm") return;
   ctx.fillStyle = "rgba(10,16,44,0.16)";
   ctx.fillRect(0, 0, W, H);
@@ -1704,8 +1835,12 @@ function drawWeather(ctx, state) {
     ctx.stroke();
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 5; ctx.stroke();
   }
-  panel(ctx, 18, H - 196, 252, 34, "rgba(8,16,38,0.72)");
-  text(ctx, "⛈ STORM · grip -18% · shield blocks ⚡", 30, H - 174, 16, "#bfe3ff");
+  panel(ctx, 18, H - 196, 312, 34, "rgba(8,16,38,0.72)");
+  text(ctx, "⛈ STORM · grip -18% · puddles aquaplane!", 30, H - 174, 16, "#bfe3ff");
+  if (state.aqua > 0.25) {
+    panel(ctx, W / 2 - 190, H - 238, 380, 40, "rgba(10,40,80,0.78)");
+    text(ctx, "💦 AQUAPLANING — STEERING GONE!", W / 2, H - 218, 20, "#aee2ff", "center");
+  }
 }
 
 function drawMinimap(ctx, state, player) {
@@ -1824,8 +1959,25 @@ export function drawMenu(ctx, state) {
     ctx.fillStyle = i % 3 ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.16)";
     ctx.fillRect(gx, gy, 5, 3);
   }
-  polygon(ctx, [[W * 0.285, H], [W * 0.30, H], [W * 0.455, H * 0.60], [W * 0.44, H * 0.60]], def.rumbleB);
-  polygon(ctx, [[W * 0.70, H], [W * 0.715, H], [W * 0.56, H * 0.60], [W * 0.545, H * 0.60]], def.rumbleB);
+  // Menu kerbs: same raised 3D blocks as the race — cast shadow, dark outer
+  // slope, bright top, inner bevel, alternating rumble colours per block.
+  for (let i = 0; i < 7; i++) {
+    const t0 = i / 7, t1 = (i + 1) / 7;
+    const y0 = H - t0 * H * 0.40, y1 = H - t1 * H * 0.40;
+    const in0 = 0.20 - t0 * 0.155, in1 = 0.20 - t1 * 0.155;   // half road width / W
+    const base = i % 2 ? def.rumbleA : def.rumbleB;
+    for (const side of [-1, 1]) {
+      const sun = side < 0;
+      const strip = (a, b, color) => polygon(ctx, [
+        [W * (0.5 + side * (in0 + a)), y0], [W * (0.5 + side * (in0 + b)), y0],
+        [W * (0.5 + side * (in1 + b * 0.3)), y1], [W * (0.5 + side * (in1 + a * 0.3)), y1],
+      ], color);
+      strip(0.052, 0.070, sun ? "rgba(64,32,128,0.30)" : "rgba(38,32,96,0.52)");
+      strip(0.034, 0.052, shade(base, sun ? -62 : -108));
+      strip(0.007, 0.034, shade(base, sun ? 22 : -6));
+      strip(0.000, 0.007, shade(base, sun ? 58 : 30));
+    }
+  }
   // Title block: name + mechanism hook + number string.
   panel(ctx, W / 2 - 560, 10, 1120, 118, "rgba(8,16,38,0.55)");
   text(ctx, "NEON TIDE UFO", W / 2 + 3, 45, 56, "rgba(255,63,164,0.75)", "center");
@@ -1854,7 +2006,7 @@ export function drawMenu(ctx, state) {
     W / 2, 342, 12, "#9fd8ff", "center");
   text(ctx, "[ ] alien · G/C/T/V mode · E weather · arrows layout", W / 2, 354, 11, "#cfe8ff", "center");
   const season = state.season || {};
-  text(ctx, `SEASON ${season.points || 0} pts · ${season.wins || 0} wins · ${season.podiums || 0} podiums · ${season.unlocked || 25}/50 unlocked · ${state.weather === "storm" ? "⛈ THUNDERSTORM" : "☀ SUNNY"} · AI learns you`,
+  text(ctx, `SEASON ${season.points || 0} pts · ${season.wins || 0} wins · ${season.podiums || 0} podiums · ${season.unlocked || 25}/50 unlocked · ${state.weather === "storm" ? "⛈ THUNDERSTORM" : state.weather === "snow" ? "❄ SNOW" : "☀ SUNNY"} · AI learns you`,
     W / 2, 366, 11, "#ffd23f", "center");
   state.uiRects.push({ id: "racer-prev", x: W / 2 - 330, y: 318, w: 70, h: 52 });
   state.uiRects.push({ id: "racer-next", x: W / 2 + 260, y: 318, w: 70, h: 52 });
@@ -1898,6 +2050,12 @@ export function drawMenu(ctx, state) {
     text(ctx, diff.label, x + w / 2, y + 22, 17, "#ffffff", "center");
     state.uiRects.push({ id: `diff-${i}`, x, y, w, h });
   });
+  // Weather button: click (or E) cycles sunny -> thunderstorm -> snow.
+  panel(ctx, 450, 646, 222, 44, state.weather === "snow" ? "rgba(120,190,240,0.95)"
+    : state.weather === "storm" ? "rgba(70,90,180,0.95)" : "rgba(8,16,38,0.82)");
+  text(ctx, state.weather === "snow" ? "❄ SNOW (E)" : state.weather === "storm" ? "⛈ STORM (E)" : "☀ SUNNY (E)",
+    561, 668, 17, "#ffffff", "center");
+  state.uiRects.push({ id: "weather", x: 450, y: 646, w: 222, h: 44 });
   const sx = 692, sy = 586, sw = 558, sh = 104;
   const pulse = 0.92 + Math.sin(state.time * 5) * 0.08;
   roundRect(ctx, sx, sy, sw, sh, 16);

@@ -57,6 +57,8 @@ export function buildTrack(trackDef, seed = 7) {
   const trackLength = segments.length * SEGMENT_LENGTH;
   decorate(segments, rng, trackDef);
   placePickups(segments, rng);
+  placePuddles(segments, rng);
+  placeSnowPatches(segments, rng);
   return { def: trackDef, segments, length: trackLength, segmentCount: segments.length };
 }
 
@@ -114,6 +116,39 @@ function placePickups(segments, rng) {
         if (seg) seg.pickups.push({ kind: "pearl", offset: base + Math.sin(k) * 0.12, taken: false, respawn: 0 });
       }
     }
+  }
+}
+
+// Rain puddles: standing-water zones that only bite in a thunderstorm.
+// Each zone spans 10-16 segments in one lane band; driving through one at
+// speed aquaplanes (steering goes vague, the kart slides wide). Hover
+// boost flies clean over them. Deterministic per layout like everything else.
+function placePuddles(segments, rng) {
+  for (let i = 70; i < segments.length - 20; i += 78 + Math.floor(rng() * 46)) {
+    const len = 10 + Math.floor(rng() * 7);
+    const puddle = {
+      x: -0.55 + rng() * 1.1,          // lane centre, -1..1 across the road
+      w: 0.62 + rng() * 0.34,          // width across the road
+      depth: 0.6 + rng() * 0.4,        // deeper = slicker
+    };
+    for (let k = 0; k < len && i + k < segments.length; k++) {
+      segments[i + k].puddle = puddle;
+    }
+  }
+}
+
+// Snowdrift patches: a few short stretches of deep accumulated snow piled
+// on the left or right edge of the road. Only present in snow weather —
+// riding one side through deep snow drags and slides that side of the kart.
+function placeSnowPatches(segments, rng) {
+  let side = rng() < 0.5 ? -1 : 1;
+  for (let i = 95; i < segments.length - 16; i += 120 + Math.floor(rng() * 70)) {
+    const len = 6 + Math.floor(rng() * 4); // a few segments only
+    const patch = { side, x: side * 0.74, w: 0.58, depth: 0.7 + rng() * 0.3 };
+    for (let k = 0; k < len && i + k < segments.length; k++) {
+      segments[i + k].snowPatch = patch;
+    }
+    side = -side; // alternate left / right
   }
 }
 

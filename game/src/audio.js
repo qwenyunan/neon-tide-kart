@@ -99,6 +99,7 @@ export class KartAudio {
     this.tone(1800, 0.08, "sawtooth", 0.05, 0, 300);
   }
   rain() { this.tone(2400, 0.05, "triangle", 0.012, 0, 1800); }
+  splash() { this.tone(900 + Math.random() * 500, 0.16, "triangle", 0.05, 0, 320); }
   shield() { this.tone(520, 0.35, "sine", 0.13, 0, 1040); this.tone(780, 0.3, "triangle", 0.08, 0.08); }
   mine() { this.tone(340, 0.18, "square", 0.1, 0, 140); this.tone(1200, 0.07, "sine", 0.09, 0.16); }
   explosion() { this.tone(160, 0.55, "sawtooth", 0.2, 0, 45); this.tone(90, 0.7, "square", 0.16, 0.03, 38); }
